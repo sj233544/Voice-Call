@@ -3,14 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta name="referrer" content="no-referrer">
 <title>Voice Call</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@600&display=swap');
   *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
-  body{background:#0b141a;color:white;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 20px}
+  body{background:#0b141a;color:white;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 20px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:filter .2s}
+  body.blurred{filter:blur(30px)}
   .avatar{width:120px;height:120px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-size:50px;margin:20px auto}
   h2,p{text-align:center} p{color:#8696a0;margin-top:8px;line-height:1.5}
   #timer{font-size:18px;color:#00a884}
-  .controls{display:flex;gap:20px}
+  .controls{display:flex;gap:28px;justify-content:center;align-items:flex-start}
+  .btn-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;width:70px}
+  .btn-label{font-size:11px;color:#8696a0;text-align:center;line-height:1.2}
   button{border:none;cursor:pointer;color:white}
   .btn{padding:15px 25px;border-radius:30px;background:#00a884;font-size:16px;font-weight:bold}
   .btn:disabled{background:#2a3942}
@@ -20,35 +27,64 @@
   #linkBox{display:none;background:#1f2c34;padding:15px;border-radius:12px;width:100%;max-width:450px;text-align:center}
   #link{word-break:break-all;color:#53bdeb;font-size:14px;margin:10px 0}
   .hidden{display:none!important}
-  .glow-text{text-align:center;color:#ff4d88;font-family:cursive;font-size:48px;margin-bottom:15px;animation:glow 1.8s ease-in-out infinite alternate}
-  @keyframes glow{from{text-shadow:0 0 5px #ff4d88,0 0 15px #ff4d88;transform:scale(1)}to{text-shadow:0 0 15px #ff77aa,0 0 35px #ff4d88,0 0 50px #ff77aa;transform:scale(1.05)}}
-  #blackScreen{display:none;position:fixed;inset:0;background:black;z-index:9999;color:#333;align-items:center;justify-content:center;font-size:14px;text-align:center;padding:20px}
+  .fancy-box{position:relative;margin:0 auto 25px;padding:22px 28px 18px;max-width:92vw;text-align:center;border-radius:28px;background:linear-gradient(145deg,rgba(255,77,136,.18),rgba(20,10,30,.85),rgba(255,119,170,.15));border:2px solid transparent;background-clip:padding-box;box-shadow:0 0 25px rgba(255,77,136,.55),0 0 60px rgba(255,77,136,.25),inset 0 0 25px rgba(255,119,170,.25);animation:boxGlow 2s ease-in-out infinite alternate}
+  .fancy-box::before{content:"";position:absolute;inset:-3px;border-radius:31px;padding:3px;background:linear-gradient(45deg,#ff4d88,#ffb3d1,#ff77aa,#ffd700,#ff4d88);background-size:300% 300%;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:borderMove 4s linear infinite;pointer-events:none}
+  .fancy-box::after{content:"✨ 💖 ✨";position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:#0b141a;padding:2px 14px;border-radius:20px;font-size:15px;letter-spacing:3px;box-shadow:0 0 15px rgba(255,77,136,.7)}
+  .glow-text{font-family:'Great Vibes',cursive;font-size:52px;line-height:1.15;font-weight:400;background:linear-gradient(90deg,#fff0f6,#ff77aa,#ff4d88,#ffd6e8,#ff4d88);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 0 8px rgba(255,77,136,.85)) drop-shadow(0 0 22px rgba(255,77,136,.5));animation:shine 3s linear infinite,floaty 2.2s ease-in-out infinite alternate}
+  .fancy-sub{margin-top:6px;font-family:'Poppins',Arial,sans-serif;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#ffb3d1}
+  @keyframes boxGlow{from{box-shadow:0 0 18px rgba(255,77,136,.45),inset 0 0 18px rgba(255,119,170,.2)}to{box-shadow:0 0 38px rgba(255,77,136,.85),0 0 75px rgba(255,77,170,.35),inset 0 0 32px rgba(255,119,170,.35)}}
+  @keyframes borderMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  @keyframes shine{to{background-position:200% center}}
+  @keyframes floaty{from{transform:scale(1)}to{transform:scale(1.03)}}
+  #blackScreen{display:none;position:fixed;inset:0;background:black;z-index:9999;color:#222;align-items:center;justify-content:center;font-size:14px;text-align:center;padding:20px}
 </style>
 </head>
 <body>
-<div id="blackScreen">📞 Call ongoing<br>Move phone away from ear or tap to wake</div>
+<div id="blackScreen">📞 Call ongoing<br>Uncover sensor or tap to wake</div>
 
 <div>
-  <h1 class="glow-text">Welcome to My Call App 💗</h1>
+  <div class="fancy-box">
+    <h1 class="glow-text">Welcome ❤️
+                      Meri Piyari Jaan</h1>
+    <div class="fancy-sub">✦ Private Voice Call ✦</div>
+  </div>
   <div class="avatar">👤</div>
   <h2 id="title">Voice Call</h2>
   <p id="status">Create a room or join from a link</p>
+  <p style="font-size:12px;">🔒 No history saved. Use Incognito in Chrome for no browser history.</p>
   <p id="timer"></p>
 </div>
 
 <div id="linkBox">
-  <p>Share this link with the other person:</p>
+  <p>⚠️ One-time link - expires in 10 min or after 1 join:</p>
   <div id="link"></div>
   <button class="btn" onclick="copyLink()">Copy Link</button>
+  <p style="font-size:11px;">Send link to other person. Tell PIN separately, do NOT send PIN with link.</p>
 </div>
 
 <div>
-  <div id="startScreen"><button class="btn" id="mainBtn">Create Room</button></div>
+  <div id="startScreen" style="text-align:center">
+    <button class="btn" id="mainBtn">Create Room</button>
+    <p style="font-size:11px;">Tap to start / join call</p>
+  </div>
+
   <div id="callScreen" class="controls hidden">
-    <button class="round" id="muteBtn">🎤</button>
-    <button class="round end" id="endBtn">📞</button>
-    <button class="round" id="speakerBtn">🔊</button>
-    <button class="round" id="dimBtn">🌙</button>
+    <div class="btn-wrap">
+      <button class="round" id="muteBtn">🎤</button>
+      <span class="btn-label" id="muteLabel">Mute</span>
+    </div>
+    <div class="btn-wrap">
+      <button class="round end" id="endBtn">📞</button>
+      <span class="btn-label">End Call</span>
+    </div>
+    <div class="btn-wrap">
+      <button class="round" id="speakerBtn">👂</button>
+      <span class="btn-label">Earpiece</span>
+    </div>
+    <div class="btn-wrap">
+      <button class="round" id="dimBtn">🌙</button>
+      <span class="btn-label">Screen Off</span>
+    </div>
   </div>
 </div>
 
@@ -57,173 +93,152 @@
 <script type="module">
 import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
 
-const statusEl = document.getElementById('status');
-const btn = document.getElementById('mainBtn');
-const blackScreen = document.getElementById('blackScreen');
-let roomId = location.hash.replace('#room=','');
-const isGuest = !!roomId;
-let localStream, room, isMuted=false, seconds=0, timerInt, wakeLock=null;
-let isCallActive = false;
-let manualDim = false;
-
-if(isGuest){
-  document.getElementById('title').innerText = "Incoming Voice Call";
-  statusEl.innerText = "Tap Join Call to start talking";
-  btn.innerText = "Join Call";
-}
-
-btn.onclick = start;
-document.getElementById('muteBtn').onclick = toggleMute;
-document.getElementById('endBtn').onclick = endCall;
-document.getElementById('speakerBtn').onclick = toggleSpeaker;
-document.getElementById('dimBtn').onclick = () => {
-  manualDim = true;
-  blackScreen.style.display = 'flex';
-};
-blackScreen.onclick = () => {
-  manualDim = false;
-  blackScreen.style.display = 'none';
-};
-window.copyLink = () => {
-  navigator.clipboard.writeText(document.getElementById('link').innerText);
-  statusEl.innerText = "✅ Link copied! Send it on WhatsApp. Keep this page open.";
-};
-
-// WAKE LOCK
-async function keepScreenOn(){
-  try{
-    if('wakeLock' in navigator){
-      wakeLock = await navigator.wakeLock.request('screen');
-    }
-  }catch(e){ console.log('Wake Lock failed', e); }
-}
-document.addEventListener('visibilitychange', async () => {
-  if(document.visibilityState === 'visible' && localStream){
-    await keepScreenOn();
+async function getPrivateAppId(){
+  let code="";
+  while(!/^\d{4}$/.test(code)){
+    code=prompt("Enter 4-digit PIN (same PIN for both users):");
+    if(code===null)return null;
+    code=code.trim();
+    if(!/^\d{4}$/.test(code))alert("PIN must be exactly 4 digits. Example: 8473");
   }
-});
-
-// EAR DETECTION
-function setEarMode(on){
-  if(!isCallActive || manualDim) return;
-  blackScreen.style.display = on ? 'flex' : 'none';
+  const data=new TextEncoder().encode("my-call-secret-"+code);
+  const hash=await crypto.subtle.digest("SHA-256",data);
+  return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,32);
 }
 
-// 1. Real Proximity Sensor (if browser allows)
-if('ProximitySensor' in window){
+const statusEl=document.getElementById('status');
+const btn=document.getElementById('mainBtn');
+const blackScreen=document.getElementById('blackScreen');
+const remoteAudio=document.getElementById('remoteAudio');
+const hash=new URLSearchParams(location.hash.substring(1));
+let roomId=hash.get('room');
+const expiry=parseInt(hash.get('exp')||'0');
+const isGuest=!!roomId;
+let linkExpired=false;
+if(isGuest)history.replaceState(null,'',location.pathname);
+
+if(isGuest&&expiry&&Date.now()>expiry){
+  linkExpired=true;
+  document.getElementById('title').innerText="Link Expired";
+  statusEl.innerText="❌ This one-time link has expired. Ask for a new link.";
+  btn.innerText="Link Expired";btn.disabled=true;
+}else if(isGuest){
+  document.getElementById('title').innerText="Incoming Voice Call";
+  statusEl.innerText="Tap Join Call and enter the 4-digit PIN";
+  btn.innerText="Join Call";
+}
+
+let localStream,room,isMuted=false,seconds=0,timerInt,wakeLock=null;
+let isCallActive=false,manualDim=false,allowedPeerId=null,hasConnected=false;
+
+btn.onclick=start;
+document.getElementById('muteBtn').onclick=toggleMute;
+document.getElementById('endBtn').onclick=endCall;
+document.getElementById('speakerBtn').onclick=forceEarpiece;
+document.getElementById('dimBtn').onclick=()=>{manualDim=true;blackScreen.style.display='flex';};
+blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
+window.copyLink=()=>{navigator.clipboard.writeText(document.getElementById('link').innerText);statusEl.innerText="✅ One-time link copied! Tell PIN separately.";};
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+try{localStorage.clear();sessionStorage.clear();}catch(e){}
+window.addEventListener('beforeunload',()=>{try{localStorage.clear();sessionStorage.clear();}catch(e){}if(room)room.leave();if(localStream)localStream.getTracks().forEach(t=>t.stop());});
+
+function privacyOn(){document.body.classList.add('blurred');}
+function privacyOff(){document.body.classList.remove('blurred');}
+document.addEventListener('visibilitychange',async()=>{if(document.hidden)privacyOn();else{privacyOff();if(localStream)await keepScreenOn();}});
+window.addEventListener('blur',privacyOn);
+window.addEventListener('focus',privacyOff);
+window.addEventListener('pagehide',privacyOn);
+
+async function forceEarpiece(){
+  remoteAudio.volume=0.85;
   try{
-    const sensor = new ProximitySensor({frequency: 5});
-    sensor.addEventListener('reading', () => {
-      setEarMode(sensor.distance < 5);
-    });
-    sensor.start();
-  }catch(e){ console.log('Proximity blocked', e); }
+    if(navigator.mediaDevices.selectAudioOutput){
+      const device=await navigator.mediaDevices.selectAudioOutput();
+      if(remoteAudio.setSinkId)await remoteAudio.setSinkId(device.deviceId);
+      statusEl.innerText="👂 Audio output: "+(device.label||"Selected");return;
+    }
+  }catch(e){}
+  statusEl.innerText="👂 Tap 👂 and select Earpiece/Phone from list";
 }
-
-// 2. Tilt fallback: vertical = on ear, flat = looking at screen
-window.addEventListener('deviceorientation', (e) => {
-  if(!isCallActive) return;
-  const beta = Math.abs(e.beta || 0);
-  const gamma = Math.abs(e.gamma || 0);
-  const isOnEar = beta > 65 && beta < 115 && gamma < 35;
-  const isLooking = beta < 45;
-  if(isOnEar) setEarMode(true);
-  else if(isLooking) setEarMode(false);
-});
+async function keepScreenOn(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
+function setCovered(covered){if(!isCallActive||manualDim)return;blackScreen.style.display=covered?'flex':'none';}
+if('ProximitySensor' in window){try{const s=new ProximitySensor({frequency:10});s.addEventListener('reading',()=>setCovered(s.distance<5));s.start();}catch(e){}}
+if('AmbientLightSensor' in window){try{const light=new AmbientLightSensor({frequency:10});light.addEventListener('reading',()=>{if(light.illuminance<3)setCovered(true);else if(light.illuminance>10)setCovered(false);});light.start();}catch(e){}}
 
 async function start(){
-  btn.disabled = true;
-  statusEl.innerText = "Asking microphone permission...";
-
-  // iPhone needs permission for tilt sensor
-  if(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
-    try{ await DeviceOrientationEvent.requestPermission(); }catch(e){}
-  }
-
+  if(linkExpired)return;
+  const privateId=await getPrivateAppId();
+  if(!privateId){statusEl.innerText="❌ PIN cancelled. Tap again to enter PIN.";return;}
+  btn.disabled=true;
+  statusEl.innerText="Asking microphone permission...";
   try{
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true},
-      video:false
-    });
+    localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
   }catch(e){
-    statusEl.innerText = "❌ Mic blocked. Click the lock 🔒 icon > Allow Microphone > Refresh page.";
-    btn.disabled = false;
-    return;
+    statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
+    btn.disabled=false;return;
   }
-
   await keepScreenOn();
-
   if(!isGuest){
-    roomId = Math.random().toString(36).substring(2,10);
-    const link = location.origin + location.pathname + '#room=' + roomId;
-    document.getElementById('link').innerText = link;
-    document.getElementById('linkBox').style.display = 'block';
-    btn.innerText = "Waiting...";
-  } else {
-    btn.innerText = "Joining...";
-  }
+    roomId=Math.random().toString(36).substring(2,12)+Math.random().toString(36).substring(2,6);
+    const exp=Date.now()+10*60*1000;
+    const link=location.origin+location.pathname+'#room='+roomId+'&exp='+exp;
+    document.getElementById('link').innerText=link;
+    document.getElementById('linkBox').style.display='block';
+    btn.innerText="Waiting...";
+    setTimeout(()=>{if(!hasConnected){statusEl.innerText="❌ Link expired (10 min). Create a new room.";if(room)room.leave();btn.disabled=false;btn.innerText="Create New Room";document.getElementById('linkBox').style.display='none';}},10*60*1000);
+  }else{btn.innerText="Joining...";}
 
-  statusEl.innerText = "Connecting... (5-10 seconds)";
-  room = joinRoom({ appId: 'my-voice-call-app-xyz123' }, roomId);
+  statusEl.innerText="Connecting... (5-10 seconds)";
+  room=joinRoom({appId:privateId},roomId);
 
-  room.onPeerJoin(peerId => {
-    statusEl.innerText = "Person joined, connecting voice...";
-    room.addStream(localStream, peerId);
+  room.onPeerJoin(peerId=>{
+    if(allowedPeerId&&allowedPeerId!==peerId)return;
+    allowedPeerId=peerId;hasConnected=true;
+    statusEl.innerText="Person joined, connecting voice... Link now used.";
+    document.getElementById('linkBox').style.display='none';
+    room.addStream(localStream,peerId);
   });
   room.addStream(localStream);
 
-  room.onPeerStream((stream, peerId) => {
-    const audio = document.getElementById('remoteAudio');
-    audio.srcObject = stream;
-    audio.play().catch(()=> statusEl.innerText="Tap anywhere to enable sound");
+  room.onPeerStream((stream,peerId)=>{
+    if(allowedPeerId&&allowedPeerId!==peerId)return;
+    allowedPeerId=peerId;hasConnected=true;
+    remoteAudio.srcObject=stream;remoteAudio.volume=0.85;remoteAudio.play().catch(()=>{});
     document.getElementById('startScreen').classList.add('hidden');
-    document.getElementById('linkBox').style.display = 'none';
+    document.getElementById('linkBox').style.display='none';
     document.getElementById('callScreen').classList.remove('hidden');
-    statusEl.innerText = "✅ Connected - Put phone to ear to turn screen off";
-    isCallActive = true;
-    if(!timerInt){
-      timerInt = setInterval(()=>{
-        seconds++;
-        document.getElementById('timer').innerText =
-          String(Math.floor(seconds/60)).padStart(2,'0') + ":" +
-          String(seconds%60).padStart(2,'0');
-      },1000);
-    }
+    statusEl.innerText="✅ Connected - Tap 👂 to select Earpiece speaker";
+    isCallActive=true;
+    if(!timerInt){timerInt=setInterval(()=>{seconds++;document.getElementById('timer').innerText=String(Math.floor(seconds/60)).padStart(2,'0')+":"+String(seconds%60).padStart(2,'0');},1000);}
   });
 
-  room.onPeerLeave(() => {
-    statusEl.innerText = "Other person left the call";
-    isCallActive = false;
-    blackScreen.style.display = 'none';
-    clearInterval(timerInt);
+  room.onPeerLeave(peerId=>{
+    if(peerId!==allowedPeerId)return;
+    statusEl.innerText="Call ended. No history saved. Link expired.";
+    isCallActive=false;blackScreen.style.display='none';clearInterval(timerInt);
+    setTimeout(()=>location.replace(location.pathname),2000);
   });
 
-  if(!isGuest){
-    setTimeout(()=>{
-      if(!timerInt) statusEl.innerText = "✅ Room ready. Waiting for other person... Screen won't auto-lock.";
-    }, 3000);
-  }
+  if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready. Waiting... Other person must enter same PIN.";},3000);
+  if(isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="❌ Wrong PIN, host not found, or link already used/expired.";},15000);
 }
 
 function toggleMute(){
-  isMuted = !isMuted;
-  localStream.getAudioTracks()[0].enabled = !isMuted;
-  const b = document.getElementById('muteBtn');
-  b.innerText = isMuted ? "🔇" : "🎤";
-  b.classList.toggle('muted', isMuted);
-}
-function toggleSpeaker(){
-  const a = document.getElementById('remoteAudio');
-  a.muted = !a.muted;
-  statusEl.innerText = a.muted ? "Speaker OFF" : "✅ Connected";
+  isMuted=!isMuted;
+  if(localStream)localStream.getAudioTracks()[0].enabled=!isMuted;
+  const b=document.getElementById('muteBtn');
+  b.innerText=isMuted?"🔇":"🎤";
+  b.classList.toggle('muted',isMuted);
+  document.getElementById('muteLabel').innerText=isMuted?"Unmute":"Mute";
 }
 async function endCall(){
-  isCallActive = false;
-  blackScreen.style.display = 'none';
-  if(wakeLock) await wakeLock.release();
-  if(room) room.leave();
-  if(localStream) localStream.getTracks().forEach(t=>t.stop());
-  location.href = location.pathname;
+  isCallActive=false;blackScreen.style.display='none';
+  try{localStorage.clear();sessionStorage.clear();}catch(e){}
+  if(wakeLock)await wakeLock.release();
+  if(room)room.leave();
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  location.replace(location.pathname);
 }
 </script>
 </body>
