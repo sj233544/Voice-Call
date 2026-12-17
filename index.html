@@ -31,6 +31,10 @@
   .muted{background:#d6d6d8;color:#111}
   #linkBox{display:none;background:#141416;padding:16px;border-radius:14px;width:100%;max-width:450px;text-align:center;border:1px solid #242426}
   #link{word-break:break-all;color:#9db8c4;font-size:14px;margin:10px 0}
+  #pinBox{display:none;background:#141416;padding:14px 20px;border-radius:14px;text-align:center;border:1px solid #3a2e34;margin-top:12px}
+  #pinBox .pin-label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#8e8e93}
+  #pinValue{font-size:36px;font-weight:700;letter-spacing:10px;color:#cfa3b3;margin-top:4px;padding-left:10px}
+  #pinBox .pin-note{font-size:11px;color:#8e8e93;margin-top:4px}
   .hidden{display:none!important}
   .fancy-box{margin:0 auto 8px;padding:20px 26px 16px;max-width:92vw;text-align:center;border-radius:24px;background:#121214;border:1px solid #3a2e34}
   .glow-text{font-family:"Segoe Script","Brush Script MT",cursive;font-size:44px;line-height:1.2;font-weight:400;color:#cfa3b3}
@@ -43,7 +47,7 @@
 <div>
   <div class="fancy-box">
     <h1 class="glow-text">Welcome
-                       Meri Jaan❤️</h1>
+                       Meri Jaan ❤️</h1>
   </div>
 
   <div class="wave-icon" aria-label="Audio wave">
@@ -63,6 +67,12 @@
   <p id="status">Create a room or join from a link</p>
   <p style="font-size:12px;">🔒 No history saved. Use Incognito in Chrome for no browser history.</p>
   <p id="timer"></p>
+
+  <div id="pinBox">
+    <div class="pin-label">Your PIN</div>
+    <div id="pinValue">----</div>
+    <div class="pin-note">Tell this PIN to the other person. It will hide when connected.</div>
+  </div>
 </div>
 
 <div id="linkBox">
@@ -103,6 +113,8 @@
 <script type="module">
 import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
 
+let enteredPin="";
+
 async function getPrivateAppId(){
   let code="";
   while(!/^\d{4}$/.test(code)){
@@ -111,9 +123,19 @@ async function getPrivateAppId(){
     code=code.trim();
     if(!/^\d{4}$/.test(code))alert("PIN must be exactly 4 digits. Example: 8473");
   }
+  enteredPin=code;
+  // Show PIN on screen until other person connects
+  document.getElementById('pinValue').innerText=enteredPin;
+  document.getElementById('pinBox').style.display='block';
+
   const data=new TextEncoder().encode("my-call-secret-"+code);
   const hash=await crypto.subtle.digest("SHA-256",data);
   return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,32);
+}
+function hidePin(){
+  document.getElementById('pinBox').style.display='none';
+  document.getElementById('pinValue').innerText='----';
+  enteredPin="";
 }
 
 const statusEl=document.getElementById('status');
@@ -248,7 +270,7 @@ function stopProximitySensors(){
 async function start(){
   if(linkExpired)return;
   const privateId=await getPrivateAppId();
-  if(!privateId){statusEl.innerText="❌ PIN cancelled. Tap again to enter PIN.";return;}
+  if(!privateId){statusEl.innerText="❌ PIN cancelled. Tap again to enter PIN.";hidePin();return;}
   btn.disabled=true;
   statusEl.innerText="Asking microphone permission...";
   try{
@@ -258,7 +280,7 @@ async function start(){
     });
   }catch(e){
     statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
-    btn.disabled=false;return;
+    btn.disabled=false;hidePin();return;
   }
   await keepScreenOn();
   if(!isGuest){
@@ -268,7 +290,7 @@ async function start(){
     document.getElementById('link').innerText=link;
     document.getElementById('linkBox').style.display='block';
     btn.innerText="Waiting...";
-    setTimeout(()=>{if(!hasConnected){statusEl.innerText="❌ Link expired (10 min). Create a new room.";if(room)room.leave();btn.disabled=false;btn.innerText="Create New Room";document.getElementById('linkBox').style.display='none';}},10*60*1000);
+    setTimeout(()=>{if(!hasConnected){statusEl.innerText="❌ Link expired (10 min). Create a new room.";if(room)room.leave();btn.disabled=false;btn.innerText="Create New Room";document.getElementById('linkBox').style.display='none';hidePin();}},10*60*1000);
   }else{btn.innerText="Joining...";}
 
   statusEl.innerText="Connecting... (5-10 seconds)";
@@ -287,6 +309,7 @@ async function start(){
   room.onPeerStream(async(stream,peerId)=>{
     if(allowedPeerId&&allowedPeerId!==peerId)return;
     allowedPeerId=peerId;hasConnected=true;
+    hidePin();
     remoteAudio.srcObject=stream;
     await preferEarpiece();
     remoteAudio.play().catch(()=>{});
@@ -304,7 +327,7 @@ async function start(){
   room.onPeerLeave(peerId=>{
     if(peerId!==allowedPeerId)return;
     statusEl.innerText="Call ended. No history saved. Link expired.";
-    isCallActive=false;stopProximitySensors();clearInterval(timerInt);
+    isCallActive=false;stopProximitySensors();hidePin();clearInterval(timerInt);
     setTimeout(()=>location.replace(location.pathname),2000);
   });
 
@@ -321,7 +344,7 @@ function toggleMute(){
   document.getElementById('muteLabel').innerText=isMuted?"Unmute":"Mute";
 }
 async function endCall(){
-  isCallActive=false;stopProximitySensors();
+  isCallActive=false;stopProximitySensors();hidePin();
   try{localStorage.clear();sessionStorage.clear();}catch(e){}
   if(wakeLock)await wakeLock.release();
   if(room)room.leave();
