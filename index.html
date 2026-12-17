@@ -10,7 +10,7 @@
   .avatar{width:120px;height:120px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-size:50px;margin:20px auto}
   h2,p{text-align:center} p{color:#8696a0;margin-top:8px;line-height:1.5}
   #timer{font-size:18px;color:#00a884}
-  .controls{display:flex;gap:25px}
+  .controls{display:flex;gap:20px}
   button{border:none;cursor:pointer;color:white}
   .btn{padding:15px 25px;border-radius:30px;background:#00a884;font-size:16px;font-weight:bold}
   .btn:disabled{background:#2a3942}
@@ -20,28 +20,16 @@
   #linkBox{display:none;background:#1f2c34;padding:15px;border-radius:12px;width:100%;max-width:450px;text-align:center}
   #link{word-break:break-all;color:#53bdeb;font-size:14px;margin:10px 0}
   .hidden{display:none!important}
-
-  .glow-text{
-    text-align:center;
-    color:#ff4d88;
-    font-family:cursive;
-    font-size:48px;
-    margin-bottom:15px;
-    animation: glow 1.8s ease-in-out infinite alternate;
-  }
-  @keyframes glow{
-    from{ text-shadow:0 0 5px #ff4d88, 0 0 15px #ff4d88; transform:scale(1); }
-    to{ text-shadow:0 0 15px #ff77aa, 0 0 35px #ff4d88, 0 0 50px #ff77aa; transform:scale(1.05); }
-  }
+  .glow-text{text-align:center;color:#ff4d88;font-family:cursive;font-size:48px;margin-bottom:15px;animation:glow 1.8s ease-in-out infinite alternate}
+  @keyframes glow{from{text-shadow:0 0 5px #ff4d88,0 0 15px #ff4d88;transform:scale(1)}to{text-shadow:0 0 15px #ff77aa,0 0 35px #ff4d88,0 0 50px #ff77aa;transform:scale(1.05)}}
+  #blackScreen{display:none;position:fixed;inset:0;background:black;z-index:9999;color:#333;align-items:center;justify-content:center;font-size:14px}
 </style>
 </head>
 <body>
-<div>
-  <h1 class="glow-text">
-          Welcome 
-    Meri Piyari Jaan 💗
-  </h1>
+<div id="blackScreen">Tap to wake screen • Call is ongoing</div>
 
+<div>
+  <h1 class="glow-text">Welcome Meri Jaan 💗</h1>
   <div class="avatar">👤</div>
   <h2 id="title">Voice Call</h2>
   <p id="status">Create a room or join from a link</p>
@@ -60,6 +48,7 @@
     <button class="round" id="muteBtn">🎤</button>
     <button class="round end" id="endBtn">📞</button>
     <button class="round" id="speakerBtn">🔊</button>
+    <button class="round" id="dimBtn">🌙</button>
   </div>
 </div>
 
@@ -72,7 +61,7 @@ const statusEl = document.getElementById('status');
 const btn = document.getElementById('mainBtn');
 let roomId = location.hash.replace('#room=','');
 const isGuest = !!roomId;
-let localStream, room, isMuted=false, seconds=0, timerInt;
+let localStream, room, isMuted=false, seconds=0, timerInt, wakeLock=null;
 
 if(isGuest){
   document.getElementById('title').innerText = "Incoming Voice Call";
@@ -84,10 +73,32 @@ btn.onclick = start;
 document.getElementById('muteBtn').onclick = toggleMute;
 document.getElementById('endBtn').onclick = endCall;
 document.getElementById('speakerBtn').onclick = toggleSpeaker;
+document.getElementById('dimBtn').onclick = () => {
+  document.getElementById('blackScreen').style.display = 'flex';
+};
+document.getElementById('blackScreen').onclick = () => {
+  document.getElementById('blackScreen').style.display = 'none';
+};
 window.copyLink = () => {
   navigator.clipboard.writeText(document.getElementById('link').innerText);
   statusEl.innerText = "✅ Link copied! Send it on WhatsApp. Keep this page open.";
 };
+
+// WAKE LOCK: Prevents phone from auto-locking during call
+async function keepScreenOn(){
+  try{
+    if('wakeLock' in navigator){
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => console.log('Wake Lock released'));
+    }
+  }catch(e){ console.log('Wake Lock failed', e); }
+}
+// Re-acquire Wake Lock if user switches app and comes back
+document.addEventListener('visibilitychange', async () => {
+  if(document.visibilityState === 'visible' && localStream){
+    await keepScreenOn();
+  }
+});
 
 async function start(){
   btn.disabled = true;
@@ -103,6 +114,8 @@ async function start(){
     return;
   }
 
+  await keepScreenOn(); // Screen will not auto-lock now
+
   if(!isGuest){
     roomId = Math.random().toString(36).substring(2,10);
     const link = location.origin + location.pathname + '#room=' + roomId;
@@ -114,26 +127,22 @@ async function start(){
   }
 
   statusEl.innerText = "Connecting... (5-10 seconds)";
-
   room = joinRoom({ appId: 'my-voice-call-app-xyz123' }, roomId);
 
   room.onPeerJoin(peerId => {
     statusEl.innerText = "Person joined, connecting voice...";
     room.addStream(localStream, peerId);
   });
-
   room.addStream(localStream);
 
   room.onPeerStream((stream, peerId) => {
     const audio = document.getElementById('remoteAudio');
     audio.srcObject = stream;
     audio.play().catch(()=> statusEl.innerText="Tap anywhere to enable sound");
-    
     document.getElementById('startScreen').classList.add('hidden');
     document.getElementById('linkBox').style.display = 'none';
     document.getElementById('callScreen').classList.remove('hidden');
-    statusEl.innerText = "✅ Connected";
-
+    statusEl.innerText = "✅ Connected - Screen won't auto-lock";
     if(!timerInt){
       timerInt = setInterval(()=>{
         seconds++;
@@ -151,7 +160,7 @@ async function start(){
 
   if(!isGuest){
     setTimeout(()=>{
-      if(!timerInt) statusEl.innerText = "✅ Room ready. Waiting for other person to join... Keep this tab open.";
+      if(!timerInt) statusEl.innerText = "✅ Room ready. Waiting for other person... Screen won't auto-lock.";
     }, 3000);
   }
 }
@@ -168,7 +177,8 @@ function toggleSpeaker(){
   a.muted = !a.muted;
   statusEl.innerText = a.muted ? "Speaker OFF" : "✅ Connected";
 }
-function endCall(){
+async function endCall(){
+  if(wakeLock) await wakeLock.release();
   if(room) room.leave();
   if(localStream) localStream.getTracks().forEach(t=>t.stop());
   location.href = location.pathname;
