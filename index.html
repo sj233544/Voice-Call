@@ -40,12 +40,11 @@
 </style>
 </head>
 <body>
-<div id="blackScreen">📞 Call ongoing<br>Uncover sensor or tap to wake</div>
+<div id="blackScreen">📞 Call ongoing<br>Move away from ear / uncover sensor or tap to wake</div>
 
 <div>
   <div class="fancy-box">
-    <h1 class="glow-text">Welcome ❤️
-                      Meri Piyari Jaan</h1>
+    <h1 class="glow-text">Welcome to My Call App ❤️</h1>
     <div class="fancy-sub">✦ Private Voice Call ✦</div>
   </div>
   <div class="avatar">👤</div>
@@ -78,8 +77,8 @@
       <span class="btn-label">End Call</span>
     </div>
     <div class="btn-wrap">
-      <button class="round" id="speakerBtn">👂</button>
-      <span class="btn-label">Earpiece</span>
+      <button class="round" id="listenBtn">🔊</button>
+      <span class="btn-label" id="listenLabel">Listen Off</span>
     </div>
     <div class="btn-wrap">
       <button class="round" id="dimBtn">🌙</button>
@@ -128,13 +127,14 @@ if(isGuest&&expiry&&Date.now()>expiry){
   btn.innerText="Join Call";
 }
 
-let localStream,room,isMuted=false,seconds=0,timerInt,wakeLock=null;
+let localStream,room,isMuted=false,isListenMuted=false,seconds=0,timerInt,wakeLock=null;
 let isCallActive=false,manualDim=false,allowedPeerId=null,hasConnected=false;
+let proximitySensor=null,lightSensor=null,sensorsStarted=false;
 
 btn.onclick=start;
 document.getElementById('muteBtn').onclick=toggleMute;
 document.getElementById('endBtn').onclick=endCall;
-document.getElementById('speakerBtn').onclick=forceEarpiece;
+document.getElementById('listenBtn').onclick=toggleListen;
 document.getElementById('dimBtn').onclick=()=>{manualDim=true;blackScreen.style.display='flex';};
 blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
 window.copyLink=()=>{navigator.clipboard.writeText(document.getElementById('link').innerText);statusEl.innerText="✅ One-time link copied! Tell PIN separately.";};
@@ -150,21 +150,94 @@ window.addEventListener('blur',privacyOn);
 window.addEventListener('focus',privacyOff);
 window.addEventListener('pagehide',privacyOn);
 
-async function forceEarpiece(){
+// 1. Earpiece priority WITHOUT button - auto try receiver/earpiece first
+async function preferEarpiece(){
   remoteAudio.volume=0.85;
+  remoteAudio.muted=isListenMuted;
   try{
-    if(navigator.mediaDevices.selectAudioOutput){
-      const device=await navigator.mediaDevices.selectAudioOutput();
-      if(remoteAudio.setSinkId)await remoteAudio.setSinkId(device.deviceId);
-      statusEl.innerText="👂 Audio output: "+(device.label||"Selected");return;
+    if(!remoteAudio.setSinkId || !navigator.mediaDevices.enumerateDevices) return;
+    const devices=await navigator.mediaDevices.enumerateDevices();
+    const outputs=devices.filter(d=>d.kind==='audiooutput');
+    // Priority: earpiece / receiver / phone, NOT speaker / loudspeaker
+    const earpiece=outputs.find(d=>/earpiece|receiver|phone|handset/i.test(d.label) && !/speaker|loud/i.test(d.label));
+    if(earpiece){
+      await remoteAudio.setSinkId(earpiece.deviceId);
+      statusEl.innerText="✅ Connected - Earpiece: "+(earpiece.label||"Receiver");
+    }
+    // If Chrome hides earpiece label, default Android route + low volume is kept.
+    // No picker popup, no button.
+  }catch(e){console.log('Earpiece auto-select not allowed',e);}
+}
+
+// 2. Instantly mute / unmute INCOMING audio only
+function toggleListen(){
+  isListenMuted=!isListenMuted;
+  remoteAudio.muted=isListenMuted;
+  if(isListenMuted) remoteAudio.volume=0; else remoteAudio.volume=0.85;
+  const b=document.getElementById('listenBtn');
+  b.innerText=isListenMuted?"🔇":"🔊";
+  b.classList.toggle('muted',isListenMuted);
+  document.getElementById('listenLabel').innerText=isListenMuted?"Listen On":"Listen Off";
+  statusEl.innerText=isListenMuted?"🔇 Incoming audio muted instantly":"🔊 Incoming audio on";
+}
+
+async function keepScreenOn(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
+
+// 3. Proximity + light sensor - screen off near ear / any physical thing
+function setCovered(covered){
+  if(!isCallActive||manualDim)return;
+  blackScreen.style.display=covered?'flex':'none';
+}
+async function startProximitySensors(){
+  if(sensorsStarted)return;
+  sensorsStarted=true;
+  // Ask sensor permission if Chrome requires it
+  try{
+    if(navigator.permissions && navigator.permissions.query){
+      await navigator.permissions.query({name:'proximity'}).catch(()=>{});
+      await navigator.permissions.query({name:'ambient-light-sensor'}).catch(()=>{});
     }
   }catch(e){}
-  statusEl.innerText="👂 Tap 👂 and select Earpiece/Phone from list";
+
+  if('ProximitySensor' in window){
+    try{
+      proximitySensor=new ProximitySensor({frequency:10});
+      proximitySensor.addEventListener('reading',()=>{
+        // near = ear/hand/object within ~5cm, also near boolean on some phones
+        const near = proximitySensor.near===true || (proximitySensor.distance!==null && proximitySensor.distance<5);
+        setCovered(near);
+      });
+      proximitySensor.addEventListener('error',e=>console.log('Proximity error',e));
+      proximitySensor.start();
+    }catch(e){console.log('ProximitySensor blocked',e);}
+  }
+  // Fallback old event
+  window.addEventListener('deviceproximity',e=>{
+    if(e.value!==undefined) setCovered(e.value<5);
+  });
+  window.addEventListener('userproximity',e=>{
+    if(e.near!==undefined) setCovered(e.near===true);
+  });
+
+  if('AmbientLightSensor' in window){
+    try{
+      lightSensor=new AmbientLightSensor({frequency:10});
+      lightSensor.addEventListener('reading',()=>{
+        // Covered by ear/hand/pocket = almost no light. Uncovered = light returns.
+        if(lightSensor.illuminance<3) setCovered(true);
+        else if(lightSensor.illuminance>12) setCovered(false);
+      });
+      lightSensor.addEventListener('error',e=>console.log('Light error',e));
+      lightSensor.start();
+    }catch(e){console.log('AmbientLightSensor blocked',e);}
+  }
 }
-async function keepScreenOn(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
-function setCovered(covered){if(!isCallActive||manualDim)return;blackScreen.style.display=covered?'flex':'none';}
-if('ProximitySensor' in window){try{const s=new ProximitySensor({frequency:10});s.addEventListener('reading',()=>setCovered(s.distance<5));s.start();}catch(e){}}
-if('AmbientLightSensor' in window){try{const light=new AmbientLightSensor({frequency:10});light.addEventListener('reading',()=>{if(light.illuminance<3)setCovered(true);else if(light.illuminance>10)setCovered(false);});light.start();}catch(e){}}
+function stopProximitySensors(){
+  try{if(proximitySensor)proximitySensor.stop();}catch(e){}
+  try{if(lightSensor)lightSensor.stop();}catch(e){}
+  sensorsStarted=false;
+  blackScreen.style.display='none';
+}
 
 async function start(){
   if(linkExpired)return;
@@ -201,22 +274,25 @@ async function start(){
   });
   room.addStream(localStream);
 
-  room.onPeerStream((stream,peerId)=>{
+  room.onPeerStream(async(stream,peerId)=>{
     if(allowedPeerId&&allowedPeerId!==peerId)return;
     allowedPeerId=peerId;hasConnected=true;
-    remoteAudio.srcObject=stream;remoteAudio.volume=0.85;remoteAudio.play().catch(()=>{});
+    remoteAudio.srcObject=stream;
+    await preferEarpiece();
+    remoteAudio.play().catch(()=>{});
     document.getElementById('startScreen').classList.add('hidden');
     document.getElementById('linkBox').style.display='none';
     document.getElementById('callScreen').classList.remove('hidden');
-    statusEl.innerText="✅ Connected - Tap 👂 to select Earpiece speaker";
+    if(!statusEl.innerText.includes('Earpiece')) statusEl.innerText="✅ Connected";
     isCallActive=true;
+    startProximitySensors();
     if(!timerInt){timerInt=setInterval(()=>{seconds++;document.getElementById('timer').innerText=String(Math.floor(seconds/60)).padStart(2,'0')+":"+String(seconds%60).padStart(2,'0');},1000);}
   });
 
   room.onPeerLeave(peerId=>{
     if(peerId!==allowedPeerId)return;
     statusEl.innerText="Call ended. No history saved. Link expired.";
-    isCallActive=false;blackScreen.style.display='none';clearInterval(timerInt);
+    isCallActive=false;stopProximitySensors();clearInterval(timerInt);
     setTimeout(()=>location.replace(location.pathname),2000);
   });
 
@@ -233,7 +309,7 @@ function toggleMute(){
   document.getElementById('muteLabel').innerText=isMuted?"Unmute":"Mute";
 }
 async function endCall(){
-  isCallActive=false;blackScreen.style.display='none';
+  isCallActive=false;stopProximitySensors();
   try{localStorage.clear();sessionStorage.clear();}catch(e){}
   if(wakeLock)await wakeLock.release();
   if(room)room.leave();
