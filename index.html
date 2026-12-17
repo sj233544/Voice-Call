@@ -4,12 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Voice Call</title>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
   body{background:#0b141a;color:white;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 20px}
   .avatar{width:120px;height:120px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-size:50px;margin:20px auto}
-  h2,p{text-align:center} p{color:#8696a0;margin-top:8px}
+  h2,p{text-align:center} p{color:#8696a0;margin-top:8px;line-height:1.5}
   #timer{font-size:18px;color:#00a884}
   .controls{display:flex;gap:25px}
   button{border:none;cursor:pointer;color:white}
@@ -32,160 +31,139 @@
 </div>
 
 <div id="linkBox">
-  <p>Share this link:</p><div id="link"></div>
+  <p>Share this link with the other person:</p>
+  <div id="link"></div>
   <button class="btn" onclick="copyLink()">Copy Link</button>
 </div>
 
 <div>
-  <div id="startScreen"><button class="btn" id="mainBtn" onclick="start()">Create Room</button></div>
+  <div id="startScreen"><button class="btn" id="mainBtn">Create Room</button></div>
   <div id="callScreen" class="controls hidden">
-    <button class="round" id="muteBtn" onclick="toggleMute()">🎤</button>
-    <button class="round end" onclick="endCall()">📞</button>
-    <button class="round" onclick="toggleSpeaker()">🔊</button>
+    <button class="round" id="muteBtn">🎤</button>
+    <button class="round end" id="endBtn">📞</button>
+    <button class="round" id="speakerBtn">🔊</button>
   </div>
 </div>
+
 <audio id="remoteAudio" autoplay playsinline></audio>
 
-<script>
-let peer, localStream, currentCall, isMuted=false, seconds=0, timerInt, retry=0;
-const roomId = location.hash.replace('#room=','');
-const isGuest = !!roomId;
+<script type="module">
+import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
+
 const statusEl = document.getElementById('status');
 const btn = document.getElementById('mainBtn');
+let roomId = location.hash.replace('#room=','');
+const isGuest = !!roomId;
+let localStream, room, isMuted=false, seconds=0, timerInt;
 
 if(isGuest){
-  document.getElementById('title').innerText="Incoming Voice Call";
-  statusEl.innerText="Tap Join to start talking";
-  btn.innerText="Join Call";
+  document.getElementById('title').innerText = "Incoming Voice Call";
+  statusEl.innerText = "Tap Join Call to start talking";
+  btn.innerText = "Join Call";
 }
 
-// THIS IS THE FIX: Explicit server + STUN/TURN
-const peerConfig = {
-  host: '0.peerjs.com',
-  port: 443,
-  path: '/',
-  secure: true,
-  debug: 2,
-  config: {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
-    ]
-  }
+btn.onclick = start;
+document.getElementById('muteBtn').onclick = toggleMute;
+document.getElementById('endBtn').onclick = endCall;
+document.getElementById('speakerBtn').onclick = toggleSpeaker;
+window.copyLink = () => {
+  navigator.clipboard.writeText(document.getElementById('link').innerText);
+  statusEl.innerText = "✅ Link copied! Send it on WhatsApp. Keep this page open.";
 };
 
-function onConnected(call){
-  currentCall=call;
-  document.getElementById('startScreen').classList.add('hidden');
-  document.getElementById('linkBox').style.display='none';
-  document.getElementById('callScreen').classList.remove('hidden');
-  statusEl.innerText="Connecting voice...";
-  call.on('stream', stream=>{
-    const audio=document.getElementById('remoteAudio');
-    audio.srcObject=stream;
-    audio.play().catch(()=>{});
-    statusEl.innerText="Connected";
+async function start(){
+  btn.disabled = true;
+  statusEl.innerText = "Asking microphone permission...";
+
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true},
+      video:false
+    });
+  }catch(e){
+    statusEl.innerText = "❌ Mic blocked. Click the lock 🔒 icon > Allow Microphone > Refresh page.";
+    btn.disabled = false;
+    return;
+  }
+
+  if(!isGuest){
+    roomId = Math.random().toString(36).substring(2,10);
+    const link = location.origin + location.pathname + '#room=' + roomId;
+    document.getElementById('link').innerText = link;
+    document.getElementById('linkBox').style.display = 'block';
+    btn.innerText = "Waiting...";
+  } else {
+    btn.innerText = "Joining...";
+  }
+
+  statusEl.innerText = "Connecting... (5-10 seconds)";
+
+  // appId must be unique - change this word to your own to avoid strangers
+  room = joinRoom(
+    { appId: 'my-voice-call-app-xyz123', relayUrls: undefined },
+    roomId
+  );
+
+  // Send my voice to anyone who joins
+  room.onPeerJoin(peerId => {
+    console.log('Peer joined', peerId);
+    statusEl.innerText = "Person joined, connecting voice...";
+    room.addStream(localStream, peerId);
+  });
+
+  // Also add stream immediately for guest (host is already there)
+  room.addStream(localStream);
+
+  // Receive other person's voice
+  room.onPeerStream((stream, peerId) => {
+    console.log('Got stream from', peerId);
+    const audio = document.getElementById('remoteAudio');
+    audio.srcObject = stream;
+    audio.play().catch(()=> statusEl.innerText="Tap anywhere to enable sound");
+    
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('linkBox').style.display = 'none';
+    document.getElementById('callScreen').classList.remove('hidden');
+    statusEl.innerText = "✅ Connected";
+
     if(!timerInt){
-      timerInt=setInterval(()=>{
+      timerInt = setInterval(()=>{
         seconds++;
-        document.getElementById('timer').innerText=
-        String(Math.floor(seconds/60)).padStart(2,'0')+":"+String(seconds%60).padStart(2,'0');
+        document.getElementById('timer').innerText =
+          String(Math.floor(seconds/60)).padStart(2,'0') + ":" +
+          String(seconds%60).padStart(2,'0');
       },1000);
     }
   });
-  call.on('close', endCall);
-  call.on('error', ()=> statusEl.innerText="Call disconnected");
-}
 
-async function start(){
-  btn.disabled=true;
-  statusEl.innerText="Asking microphone permission...";
-  try{
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio:{echoCancellation:true, noiseSuppression:true}, video:false
-    });
-  }catch(e){
-    statusEl.innerText="❌ Mic blocked. Click lock icon in address bar > Allow Microphone, then refresh.";
-    btn.disabled=false; return;
+  room.onPeerLeave(() => {
+    statusEl.innerText = "Other person left the call";
+    clearInterval(timerInt);
+  });
+
+  if(!isGuest){
+    setTimeout(()=>{
+      if(!timerInt) statusEl.innerText = "✅ Room ready. Waiting for other person to join... Keep this tab open.";
+    }, 3000);
   }
-  connectPeer();
 }
 
-function connectPeer(){
-  statusEl.innerText="Connecting to server...";
-  const myId = isGuest ? undefined : 'vc-room-' + Math.random().toString(36).substring(2,10);
-  // Save host id so retry uses same link
-  if(!isGuest && !window.hostId) window.hostId = myId;
-  
-  peer = new Peer(isGuest ? peerConfig : window.hostId, peerConfig);
-  // Fix for guest: Peer constructor above is wrong for guest, recreate correctly
-  if(isGuest){ peer.destroy(); peer = new Peer(peerConfig); }
-
-  peer.on('open', id=>{
-    retry=0;
-    if(!isGuest){
-      const room = window.hostId.replace('vc-room-','');
-      const link = location.origin + location.pathname + '#room=' + room;
-      document.getElementById('link').innerText=link;
-      document.getElementById('linkBox').style.display='block';
-      statusEl.innerText="✅ Room created. Waiting for other person...";
-      btn.innerText="Waiting...";
-    }else{
-      statusEl.innerText="Calling...";
-      const call = peer.call('vc-room-'+roomId, localStream);
-      if(!call){ statusEl.innerText="❌ Host not found. Ask him to create room again."; return; }
-      onConnected(call);
-    }
-  });
-
-  peer.on('call', call=>{
-    call.answer(localStream);
-    onConnected(call);
-  });
-
-  peer.on('disconnected', ()=>{ statusEl.innerText="Reconnecting..."; peer.reconnect(); });
-
-  peer.on('error', err=>{
-    console.log(err);
-    if(err.type==='peer-unavailable'){
-      statusEl.innerText="❌ Other person is not online. He must keep the room page open.";
-      btn.disabled=false; btn.innerText="Try Again";
-    } else if(err.type==='network' || err.type==='server-error' || err.type==='socket-error'){
-      if(retry < 3){
-        retry++;
-        statusEl.innerText=`Network issue, retrying ${retry}/3... Turn OFF VPN/AdBlocker if on.`;
-        setTimeout(connectPeer, 2000);
-      }else{
-        statusEl.innerText="❌ Cannot reach call server. Try different WiFi/mobile data, disable VPN, or refresh.";
-        btn.disabled=false; btn.innerText="Try Again";
-      }
-    } else {
-      statusEl.innerText="Error: "+err.type;
-      btn.disabled=false;
-    }
-  });
-}
-
-function copyLink(){
-  navigator.clipboard.writeText(document.getElementById('link').innerText);
-  btn.innerText="Link Copied!";
-}
 function toggleMute(){
-  isMuted=!isMuted;
-  localStream.getAudioTracks()[0].enabled=!isMuted;
-  document.getElementById('muteBtn').innerText=isMuted?"🔇":"🎤";
-  document.getElementById('muteBtn').classList.toggle('muted',isMuted);
+  isMuted = !isMuted;
+  localStream.getAudioTracks()[0].enabled = !isMuted;
+  const b = document.getElementById('muteBtn');
+  b.innerText = isMuted ? "🔇" : "🎤";
+  b.classList.toggle('muted', isMuted);
 }
 function toggleSpeaker(){
-  const a=document.getElementById('remoteAudio'); a.muted=!a.muted;
-  statusEl.innerText=a.muted?"Speaker OFF":"Connected";
+  const a = document.getElementById('remoteAudio');
+  a.muted = !a.muted;
+  statusEl.innerText = a.muted ? "Speaker OFF" : "✅ Connected";
 }
 function endCall(){
-  if(currentCall) currentCall.close();
-  if(peer) peer.destroy();
-  location.href=location.pathname;
+  if(room) room.leave();
+  if(localStream) localStream.getTracks().forEach(t=>t.stop());
+  location.href = location.pathname;
 }
 </script>
 </body>
