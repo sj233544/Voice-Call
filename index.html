@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0a0b">
 <title>Voice Call</title>
 <link rel="preconnect" href="https://esm.run" crossorigin>
 <link rel="dns-prefetch" href="https://esm.run">
+<link rel="modulepreload" href="https://esm.run/trystero@0.21.5/nostr">
 <style>
   :root{color-scheme:dark}
   *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,Arial,sans-serif}
@@ -76,19 +80,37 @@
 import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
 const VALID_MS=30*60*1000, SESSION_KEY='vc_session_v3_pin7', DEVICE_KEY='vc_device_v1';
 const APP_ID='sj233544-voice-call-v3';
-const RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.nostr.band','wss://nostr.mom','wss://relay.snort.social'];
+const RELAYS=[
+  'wss://relay.damus.io','wss://nos.lol','wss://relay.nostr.band',
+  'wss://nostr.mom','wss://relay.snort.social','wss://relay.primal.net',
+  'wss://offchain.pub','wss://relay.nostr.bg'
+];
 try{localStorage.removeItem('vc_session_v1');localStorage.removeItem('vc_session_v2_nopin');}catch(e){}
 if(location.hash)history.replaceState(null,'',location.pathname);
+
+// ---------- Warm-up: fix slow first call after hours ----------
+const pageLoadedAt=Date.now();
+let lastSeenAt=Date.now();
+function warmRelays(){
+  RELAYS.forEach(url=>{
+    try{
+      const ws=new WebSocket(url);
+      const t=setTimeout(()=>{try{ws.close();}catch(e){}},4000);
+      ws.onopen=()=>{clearTimeout(t);try{ws.close();}catch(e){}};
+      ws.onerror=()=>{clearTimeout(t);try{ws.close();}catch(e){}};
+    }catch(e){}
+  });
+  // Warm module CDN connection too
+  fetch('https://esm.run/trystero@0.21.5/nostr',{method:'HEAD',mode:'no-cors',cache:'no-store'}).catch(()=>{});
+}
+warmRelays();
 
 function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();localStorage.setItem(DEVICE_KEY,id);}return id;}
 const myDeviceId=getDeviceId();
 function loadSession(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(!s||Date.now()>s.exp){localStorage.removeItem(SESSION_KEY);return null;}return s;}catch(e){return null;}}
 function saveSession(s){try{localStorage.setItem(SESSION_KEY,JSON.stringify(s));}catch(e){}}
 function clearSession(){try{localStorage.removeItem(SESSION_KEY);}catch(e){}}
-function generatePin(){
-  const a=new Uint32Array(1);crypto.getRandomValues(a);
-  return String(1000000+(a[0]%9000000));
-}
+function generatePin(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(1000000+(a[0]%9000000));}
 async function pinToRoomId(pin){
   const d=new TextEncoder().encode("sj233544-voice-call-"+pin);
   const h=await crypto.subtle.digest("SHA-256",d);
@@ -97,16 +119,16 @@ async function pinToRoomId(pin){
 let session=loadSession();
 
 const statusEl=document.getElementById('status');
-const createBtn=document.getElementById('createBtn'), joinBtn=document.getElementById('joinBtn'), resetBtn=document.getElementById('resetBtn');
-const blackScreen=document.getElementById('blackScreen'), remoteAudio=document.getElementById('remoteAudio');
-remoteAudio.preservesPitch=false;
+const createBtn=document.getElementById('createBtn'),joinBtn=document.getElementById('joinBtn'),resetBtn=document.getElementById('resetBtn');
+const blackScreen=document.getElementById('blackScreen'),remoteAudio=document.getElementById('remoteAudio');
+remoteAudio.preservesPitch=false;remoteAudio.volume=0.95;
 
-let isGuest=false, isResume=false, pin="", roomId=null, expiry=0;
+let isGuest=false,isResume=false,pin="",roomId=null,expiry=0;
 function showPin(p){document.getElementById('pinValue').innerText=p;document.getElementById('pinBox').style.display='block';}
 function hidePin(){document.getElementById('pinBox').style.display='none';document.getElementById('pinValue').innerText='-------';}
 
 if(session){
-  isResume=true; isGuest=(session.role==='guest'); pin=session.pin; roomId=session.roomId; expiry=session.exp;
+  isResume=true;isGuest=(session.role==='guest');pin=session.pin;roomId=session.roomId;expiry=session.exp;
   const mins=Math.max(1,Math.ceil((expiry-Date.now())/60000));
   document.getElementById('title').innerText=isGuest?"Rejoin Voice Call":"Resume Your Room";
   statusEl.innerText=isGuest?"↩️ Previous call found. Valid for "+mins+" more minute(s).":"↩️ Same room found. Valid for "+mins+" more minute(s). Tell receiver this PIN.";
@@ -119,20 +141,19 @@ if(session){
 }
 
 let localStream,room,isMuted=false,isListenMuted=false,seconds=0,timerInt,wakeLock=null;
-let manualDim=false,allowedPeerId=null,hasConnected=false,everConnected=false,isCallActive=false;
+let manualDim=false,allowedPeerId=null,hasConnected=false,everConnected=false,isCallActive=false,callStarted=false;
 let proximitySensor=null,lightSensor=null,sensorsStarted=false;
 let lockedDeviceId=session?(session.lockedDeviceId||null):null;
-let sendIdentity,sendReject,identityTimer=null,routeTimer=null,switchingMic=false;
-let currentMicId=null,currentOutputId=null,audioRouteLabel="📞 Earpiece";
-const activePeers=new Set();
+let sendIdentity,sendReject,identityTimer=null;
+const activePeers=new Set(),streamSentTo=new Set();
 
 createBtn.onclick=()=>start(isResume?isGuest:false);
 joinBtn.onclick=()=>start(true);
 function resetAndReload(){
-  clearInterval(identityTimer);clearInterval(routeTimer);clearSession();hidePin();
+  clearInterval(identityTimer);clearSession();hidePin();
   try{if(room)room.leave();}catch(e){}
   try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
-  location.replace(location.pathname);
+  location.replace(location.pathname+'?fresh='+Date.now());
 }
 resetBtn.onclick=resetAndReload;
 document.getElementById('muteBtn').onclick=toggleMute;
@@ -143,82 +164,37 @@ blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function privacyOn(){document.body.classList.add('blurred');}
 function privacyOff(){document.body.classList.remove('blurred');}
-document.addEventListener('visibilitychange',async()=>{if(document.hidden)privacyOn();else{privacyOff();if(localStream)await keepScreenOn();}});
-window.addEventListener('blur',privacyOn);window.addEventListener('focus',privacyOff);window.addEventListener('pagehide',privacyOn);
-window.addEventListener('online',()=>{if(isCallActive)statusEl.innerText="✅ Back online - "+audioRouteLabel;});
-window.addEventListener('offline',()=>{if(isCallActive)statusEl.innerText="⚠️ Internet disconnected, waiting to reconnect...";});
 
-// Audio routing per phone: Bluetooth/Wired > Earpiece + phone mic
-function classify(label){
-  const l=(label||'').toLowerCase();
-  if(/bluetooth|airpods|buds|wireless|hands-free|hfp|a2dp/.test(l))return 1;
-  if(/wired|headphone|headset|earphone|earbud|usb|3\.5|aux|jack/.test(l)&&!/speaker/.test(l))return 2;
-  if(/earpiece|receiver|handset/.test(l)&&!/speaker|loud/.test(l))return 3;
-  if(/speaker|loudspeaker/.test(l))return 5;
-  return 4;
-}
-async function pickBest(kind){
-  let all=[];try{all=await navigator.mediaDevices.enumerateDevices();}catch(e){}
-  const devs=all.filter(d=>d.kind===kind&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications');
-  if(!devs.length)return null;
-  const inG=new Set(all.filter(d=>d.kind==='audioinput').map(d=>d.groupId));
-  const outG=new Set(all.filter(d=>d.kind==='audiooutput').map(d=>d.groupId));
-  const scored=devs.map(d=>{
-    let rank=classify(d.label);
-    if(rank===4&&d.groupId&&inG.has(d.groupId)&&outG.has(d.groupId))rank=2;
-    return{d,rank};
-  }).sort((a,b)=>a.rank-b.rank);
-  return scored[0]&&scored[0].rank<=3?scored[0]:null;
-}
-function routeName(r){return r===1?"🎧 Bluetooth":r===2?"🎧 Wired Earphones":"📞 Earpiece";}
-function micConstraints(id){
-  const audio={echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},sampleSize:{ideal:16},latency:{ideal:0}};
-  if(id)audio.deviceId={exact:id};
-  return{audio,video:false};
-}
-async function getBestMicStream(){
-  let stream=await navigator.mediaDevices.getUserMedia(micConstraints(null));
-  const best=await pickBest('audioinput');
-  if(best){
-    const cur=stream.getAudioTracks()[0]?.getSettings?.().deviceId;
-    if(cur!==best.d.deviceId){
-      try{const better=await navigator.mediaDevices.getUserMedia(micConstraints(best.d.deviceId));stream.getTracks().forEach(t=>t.stop());stream=better;}catch(e){}
+document.addEventListener('visibilitychange',async()=>{
+  if(document.hidden){
+    privacyOn();lastSeenAt=Date.now();
+  }else{
+    privacyOff();
+    const awayMs=Date.now()-lastSeenAt;
+    const pageAgeMs=Date.now()-pageLoadedAt;
+    // Returned after long time, not in call, not waiting in a room: reload fresh
+    if(!isCallActive&&!callStarted&&(awayMs>10*60*1000||pageAgeMs>60*60*1000)){
+      // Clear expired session before reload, keep valid resume session
+      loadSession();
+      location.replace(location.pathname+'?fresh='+Date.now());
+      return;
     }
-    currentMicId=best.d.deviceId;audioRouteLabel=routeName(best.rank);
-  }else{currentMicId=null;audioRouteLabel="📞 Earpiece";}
-  return stream;
-}
-async function applyOutputRouting(){
-  remoteAudio.volume=0.95;remoteAudio.muted=isListenMuted;
-  try{
-    const best=await pickBest('audiooutput');
-    if(best&&remoteAudio.setSinkId){
-      if(currentOutputId!==best.d.deviceId){await remoteAudio.setSinkId(best.d.deviceId);currentOutputId=best.d.deviceId;}
-      audioRouteLabel=routeName(best.rank);
-    }else{
-      if(currentOutputId&&remoteAudio.setSinkId){try{await remoteAudio.setSinkId('');}catch(e){}currentOutputId=null;}
-      if(!currentMicId)audioRouteLabel="📞 Earpiece";
-    }
-    if(isCallActive&&!isListenMuted)statusEl.innerText="✅ Connected - "+audioRouteLabel;
-  }catch(e){}
-}
-async function switchMicIfNeeded(){
-  if(!localStream||switchingMic)return;switchingMic=true;
-  try{
-    const best=await pickBest('audioinput');
-    const wanted=best?best.d.deviceId:null;
-    if(wanted!==currentMicId){
-      const ns=await navigator.mediaDevices.getUserMedia(micConstraints(wanted));
-      const nt=ns.getAudioTracks()[0];nt.enabled=!isMuted;
-      if(room&&room.getPeers){const peers=room.getPeers();for(const id in peers){const pc=peers[id];if(pc&&pc.getSenders)for(const s of pc.getSenders())if(s.track&&s.track.kind==='audio')await s.replaceTrack(nt).catch(()=>{});}}
-      localStream.getTracks().forEach(t=>t.stop());localStream=ns;currentMicId=wanted;
-      audioRouteLabel=best?routeName(best.rank):"📞 Earpiece";applyLowLatency();
-    }
-  }catch(e){}
-  switchingMic=false;
-}
-async function checkAudioRoute(){await switchMicIfNeeded();await applyOutputRouting();}
-if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',checkAudioRoute);
+    // Short return: just re-warm relays
+    if(!callStarted)warmRelays();
+    if(localStream)await keepScreenOn();
+  }
+});
+window.addEventListener('pageshow',e=>{
+  // Restored from back/forward cache after hours = stale page
+  if(e.persisted&&!isCallActive&&!callStarted){
+    location.replace(location.pathname+'?fresh='+Date.now());
+  }else if(!callStarted){
+    warmRelays();
+  }
+});
+window.addEventListener('blur',privacyOn);window.addEventListener('focus',privacyOff);window.addEventListener('pagehide',privacyOn);
+window.addEventListener('online',()=>{warmRelays();if(isCallActive)statusEl.innerText="✅ Back online";});
+window.addEventListener('offline',()=>{if(isCallActive)statusEl.innerText="⚠️ Internet disconnected, waiting to reconnect...";});
 
 function applyLowLatency(){
   try{
@@ -240,7 +216,7 @@ function toggleListen(){
   isListenMuted=!isListenMuted;remoteAudio.muted=isListenMuted;remoteAudio.volume=isListenMuted?0:0.95;
   const b=document.getElementById('listenBtn');b.innerText=isListenMuted?"🔇":"🔊";b.classList.toggle('muted',isListenMuted);
   document.getElementById('listenLabel').innerText=isListenMuted?"Listen On":"Listen Off";
-  statusEl.innerText=isListenMuted?"🔇 Incoming audio muted instantly":"🔊 Incoming audio on - "+audioRouteLabel;
+  statusEl.innerText=isListenMuted?"🔇 Incoming audio muted instantly":"🔊 Incoming audio on";
 }
 async function keepScreenOn(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
 function setCovered(c){if(!isCallActive||manualDim)return;blackScreen.style.display=c?'flex':'none';}
@@ -251,8 +227,22 @@ async function startProximitySensors(){
   if('AmbientLightSensor' in window){try{lightSensor=new AmbientLightSensor({frequency:5});lightSensor.addEventListener('reading',()=>{if(lightSensor.illuminance<3)setCovered(true);else if(lightSensor.illuminance>12)setCovered(false);});lightSensor.start();}catch(e){}}
 }
 function stopProximitySensors(){try{if(proximitySensor)proximitySensor.stop();}catch(e){}try{if(lightSensor)lightSensor.stop();}catch(e){}sensorsStarted=false;blackScreen.style.display='none';}
+function sendStreamFast(peerId){
+  if(!localStream||streamSentTo.has(peerId))return;
+  if(isCallActive&&allowedPeerId&&allowedPeerId!==peerId)return;
+  streamSentTo.add(peerId);
+  try{room.addStream(localStream,peerId);}catch(e){}
+  applyLowLatency();
+}
 
 async function start(asGuest){
+  callStarted=true;
+  warmRelays();
+  const micPromise=navigator.mediaDevices.getUserMedia({
+    audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0}},
+    video:false
+  });
+
   if(!isResume){
     isGuest=asGuest;
     if(!isGuest){
@@ -261,7 +251,11 @@ async function start(asGuest){
       let code="";
       while(!/^\d{7}$/.test(code)){
         code=prompt("Enter 7-digit PIN given by caller:");
-        if(code===null){statusEl.innerText="❌ PIN cancelled. Tap Join Call again.";return;}
+        if(code===null){
+          callStarted=false;
+          micPromise.then(s=>s.getTracks().forEach(t=>t.stop())).catch(()=>{});
+          statusEl.innerText="❌ PIN cancelled. Tap Join Call again.";return;
+        }
         code=code.trim().replace(/\s+/g,'');
         if(!/^\d{7}$/.test(code))alert("PIN must be exactly 7 digits. Example: 4839201");
       }
@@ -271,7 +265,13 @@ async function start(asGuest){
     expiry=Date.now()+VALID_MS;
     session={pin,roomId,exp:expiry,role:isGuest?'guest':'host',lockedDeviceId:null,used:false};
     saveSession(session);isResume=true;
+  }else{
+    // Resume after long gap: if expired, start fresh instead of slow dead room
+    if(Date.now()>expiry){
+      clearSession();location.replace(location.pathname+'?fresh='+Date.now());return;
+    }
   }
+
   showPin(pin);
   createBtn.disabled=true;joinBtn.disabled=true;
   createBtn.innerText=isGuest?"Joining...":"Waiting...";
@@ -280,33 +280,17 @@ async function start(asGuest){
   resetBtn.classList.remove('hidden');
   statusEl.innerText="Connecting...";
 
-  try{localStream=await getBestMicStream();}
-  catch(e){
-    statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
-    createBtn.disabled=false;joinBtn.disabled=false;return;
-  }
-  keepScreenOn();applyOutputRouting();
-  lockedDeviceId=session.lockedDeviceId||null;
-
-  setTimeout(()=>{
-    if(Date.now()>=expiry){
-      statusEl.innerText="❌ 30 minutes completed. PIN expired.";
-      clearSession();hidePin();clearInterval(identityTimer);clearInterval(routeTimer);
-      if(room)room.leave();if(localStream)localStream.getTracks().forEach(t=>t.stop());
-      setTimeout(()=>location.replace(location.pathname),2000);
-    }
-  },Math.max(1000,expiry-Date.now()));
-
   try{room=joinRoom({appId:APP_ID,relayUrls:RELAYS},roomId);}
   catch(e){room=joinRoom({appId:APP_ID},roomId);}
 
   const identityAction=room.makeAction('identity');
   const rejectAction=room.makeAction('reject');
   sendIdentity=identityAction[0];sendReject=rejectAction[0];
+  lockedDeviceId=session.lockedDeviceId||null;
 
   rejectAction[1](()=>{
     statusEl.innerText="⚠️ This PIN is already in use. Tap Refresh to Join Another Call and enter a new PIN.";
-    clearInterval(identityTimer);clearInterval(routeTimer);
+    clearInterval(identityTimer);
     try{if(room)room.leave();}catch(e){}
     try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
     clearSession();hidePin();createBtn.innerText="PIN Already Used";
@@ -320,42 +304,41 @@ async function start(asGuest){
     if(lockedDeviceId!==data.deviceId){
       lockedDeviceId=data.deviceId;session.lockedDeviceId=lockedDeviceId;session.used=true;saveSession(session);
     }
-    if(allowedPeerId===peerId&&hasConnected)return;
-    allowedPeerId=peerId;hasConnected=true;
-    statusEl.innerText="Connecting voice...";
-    try{room.addStream(localStream,peerId);}catch(e){}
-    applyLowLatency();
+    if(!allowedPeerId)allowedPeerId=peerId;
+    sendStreamFast(peerId);
   });
 
   room.onPeerJoin(peerId=>{
     activePeers.add(peerId);
+    if(!allowedPeerId)allowedPeerId=peerId;
+    sendStreamFast(peerId);
     const sendId=()=>{try{sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host'},peerId);}catch(e){}};
     sendId();clearInterval(identityTimer);
-    identityTimer=setInterval(()=>{if(isCallActive){clearInterval(identityTimer);return;}sendId();},500);
+    identityTimer=setInterval(()=>{if(isCallActive){clearInterval(identityTimer);return;}sendId();},200);
     setTimeout(()=>clearInterval(identityTimer),20000);
   });
 
   room.onPeerStream((stream,peerId)=>{
-    if(allowedPeerId&&allowedPeerId!==peerId)return;
+    if(allowedPeerId&&allowedPeerId!==peerId&&isCallActive)return;
     allowedPeerId=peerId;hasConnected=true;everConnected=true;
     session.used=true;saveSession(session);
     clearInterval(identityTimer);hidePin();resetBtn.classList.add('hidden');
-    remoteAudio.srcObject=stream;isCallActive=true;
-    applyLowLatency();checkAudioRoute();remoteAudio.play().catch(()=>{});
+    remoteAudio.srcObject=stream;remoteAudio.muted=isListenMuted;remoteAudio.volume=isListenMuted?0:0.95;
+    isCallActive=true;
+    applyLowLatency();remoteAudio.play().catch(()=>{});
     document.getElementById('startScreen').classList.add('hidden');
     document.getElementById('callScreen').classList.remove('hidden');
-    statusEl.innerText="✅ Connected - "+audioRouteLabel;
+    statusEl.innerText="✅ Connected";
     startProximitySensors();
-    clearInterval(routeTimer);
-    routeTimer=setInterval(()=>{applyLowLatency();checkAudioRoute();},1000);
+    setTimeout(applyLowLatency,300);setTimeout(applyLowLatency,1000);
     if(!timerInt){timerInt=setInterval(()=>{seconds++;document.getElementById('timer').innerText=String(Math.floor(seconds/60)).padStart(2,'0')+":"+String(seconds%60).padStart(2,'0');},1000);}
   });
 
   room.onPeerLeave(peerId=>{
-    activePeers.delete(peerId);
+    activePeers.delete(peerId);streamSentTo.delete(peerId);
     if(peerId!==allowedPeerId)return;
     allowedPeerId=null;isCallActive=false;hasConnected=false;stopProximitySensors();
-    clearInterval(identityTimer);clearInterval(routeTimer);
+    clearInterval(identityTimer);
     statusEl.innerText=isGuest?"⚠️ Call ended / disconnected. Rejoin same PIN within 30 minutes, or refresh to join another call.":"⚠️ Call ended / disconnected. Same PIN still valid within 30 minutes. Waiting...";
     showPin(pin);
     document.getElementById('callScreen').classList.add('hidden');
@@ -364,7 +347,26 @@ async function start(asGuest){
     resetBtn.classList.remove('hidden');
   });
 
-  if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready. Tell receiver the 7-digit PIN. Waiting...";},2500);
+  try{localStream=await micPromise;}
+  catch(e){
+    statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
+    createBtn.disabled=false;joinBtn.disabled=false;callStarted=false;
+    try{room.leave();}catch(err){}
+    return;
+  }
+  keepScreenOn();
+  activePeers.forEach(peerId=>sendStreamFast(peerId));
+
+  setTimeout(()=>{
+    if(Date.now()>=expiry){
+      statusEl.innerText="❌ 30 minutes completed. PIN expired.";
+      clearSession();hidePin();clearInterval(identityTimer);
+      if(room)room.leave();if(localStream)localStream.getTracks().forEach(t=>t.stop());
+      setTimeout(()=>location.replace(location.pathname),2000);
+    }
+  },Math.max(1000,expiry-Date.now()));
+
+  if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready. Tell receiver the 7-digit PIN. Waiting...";},2000);
   if(isGuest)setTimeout(()=>{
     if(!hasConnected){
       statusEl.innerText="❌ Not connected. Check 7-digit PIN, or caller is not waiting. Tap Refresh to Join Another Call.";
@@ -381,11 +383,11 @@ function toggleMute(){
   document.getElementById('muteLabel').innerText=isMuted?"Unmute":"Mute";
 }
 async function endCall(){
-  isCallActive=false;stopProximitySensors();clearInterval(identityTimer);clearInterval(routeTimer);
+  isCallActive=false;stopProximitySensors();clearInterval(identityTimer);
   if(wakeLock)await wakeLock.release();
   if(room)room.leave();
   if(localStream)localStream.getTracks().forEach(t=>t.stop());
-  location.replace(location.pathname);
+  location.replace(location.pathname+'?fresh='+Date.now());
 }
 </script>
 </body>
