@@ -47,7 +47,7 @@
 <div id="blackScreen">📞 Call ongoing<br>Move away from ear / uncover sensor or tap to wake</div>
 
 <div>
-  <div class="fancy-box"><h1 class="glow-text">Welcome to the App</h1></div>
+  <div class="fancy-box"><h1 class="glow-text">Welcome to My App ❤️</h1></div>
   <div class="wave-icon">
     <svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg>
   </div>
@@ -74,6 +74,8 @@
     <button class="btn" id="mainBtn">Create Room</button>
     <br>
     <button class="btn btn-secondary hidden" id="createNewBtn">Create New Room</button>
+    <br>
+    <button class="btn btn-secondary hidden" id="refreshBtn">Refresh to Join Another Call</button>
     <p style="font-size:11px;" id="mainHint">Tap to start / join call</p>
   </div>
   <div id="callScreen" class="controls hidden">
@@ -92,14 +94,7 @@ import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
 const VALID_MS = 40*60*1000;
 const SESSION_KEY = 'vc_session_v1';
 const DEVICE_KEY = 'vc_device_v1';
-// Fast relays in parallel, first response wins
-const RELAYS = [
-  'wss://relay.damus.io',
-  'wss://nos.lol',
-  'wss://relay.nostr.band',
-  'wss://nostr.mom',
-  'wss://relay.snort.social'
-];
+const RELAYS = ['wss://relay.damus.io','wss://nos.lol','wss://relay.nostr.band','wss://nostr.mom','wss://relay.snort.social'];
 
 function getDeviceId(){
   let id = localStorage.getItem(DEVICE_KEY);
@@ -107,7 +102,6 @@ function getDeviceId(){
   return id;
 }
 const myDeviceId = getDeviceId();
-
 function loadSession(){
   try{
     const s = JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
@@ -119,25 +113,18 @@ function saveSession(s){ try{ localStorage.setItem(SESSION_KEY, JSON.stringify(s
 function clearSession(){ try{ localStorage.removeItem(SESSION_KEY); }catch(e){} }
 
 let session = loadSession();
-let enteredPin = session ? session.pin : "";
-
 async function pinToAppId(code){
   const data=new TextEncoder().encode("my-call-secret-"+code);
   const hash=await crypto.subtle.digest("SHA-256",data);
   return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,32);
 }
-function showPin(pin){
-  document.getElementById('pinValue').innerText=pin;
-  document.getElementById('pinBox').style.display='block';
-}
-function hidePin(){
-  document.getElementById('pinBox').style.display='none';
-  document.getElementById('pinValue').innerText='----';
-}
+function showPin(pin){document.getElementById('pinValue').innerText=pin;document.getElementById('pinBox').style.display='block';}
+function hidePin(){document.getElementById('pinBox').style.display='none';document.getElementById('pinValue').innerText='----';}
 
 const statusEl=document.getElementById('status');
 const btn=document.getElementById('mainBtn');
 const createNewBtn=document.getElementById('createNewBtn');
+const refreshBtn=document.getElementById('refreshBtn');
 const blackScreen=document.getElementById('blackScreen');
 const remoteAudio=document.getElementById('remoteAudio');
 const hash=new URLSearchParams(location.hash.substring(1));
@@ -146,58 +133,72 @@ let expiry=parseInt(hash.get('exp')||'0');
 let isGuest=!!roomId;
 let linkExpired=false;
 let isResume=false;
+let enteredPin="";
 
-if(session){
+// FIX: New invite link opened = old session must not block it
+if(session && roomId && roomId!==session.roomId){
+  clearSession();
+  session=null;
+  isResume=false;
+  isGuest=true;
+  // expiry stays from new link
+}else if(session){
   if(!roomId || roomId===session.roomId){
     isResume=true;
     roomId=session.roomId;
     expiry=session.exp;
     isGuest=(session.role==='guest');
+    enteredPin=session.pin;
   }
 }
 if(roomId) history.replaceState(null,'',location.pathname);
 
-function showCreateNewIfHost(){
-  if(!isGuest && !isCallActive) createNewBtn.classList.remove('hidden');
-}
+let isCallActive=false;
+function showCreateNewIfHost(){ if(!isGuest && !isCallActive) createNewBtn.classList.remove('hidden'); }
+function showRefreshIfGuest(){ if(isGuest && !isCallActive) refreshBtn.classList.remove('hidden'); }
 
 if(expiry && Date.now()>expiry){
   linkExpired=true; clearSession(); session=null;
   document.getElementById('title').innerText="Link Expired";
-  statusEl.innerText="❌ This link + PIN expired after 40 minutes. Ask for a new link.";
+  statusEl.innerText="❌ This link + PIN expired after 40 minutes. Ask for a new link, or refresh to join another call.";
   btn.innerText="Link Expired"; btn.disabled=true;
+  refreshBtn.classList.remove('hidden');
 }else if(isResume){
   document.getElementById('title').innerText=isGuest?"Rejoin Voice Call":"Resume Your Room";
   const mins=Math.max(1,Math.ceil((expiry-Date.now())/60000));
-  statusEl.innerText="↩️ Same room found. Valid for "+mins+" more minute(s).";
+  statusEl.innerText=isGuest
+    ? "↩️ Previous call found. Valid for "+mins+" more minute(s). Rejoin same call, or refresh to join another call."
+    : "↩️ Same room found. Valid for "+mins+" more minute(s).";
   btn.innerText=isGuest?"Rejoin Call":"Resume Room";
-  document.getElementById('mainHint').innerText=isGuest?"Same link + same PIN will be used":"Resume same room, or create a fresh new room";
+  document.getElementById('mainHint').innerText=isGuest?"Same link + same PIN, or refresh for a new link":"Resume same room, or create a fresh new room";
   showPin(session.pin);
   showCreateNewIfHost();
+  showRefreshIfGuest();
 }else if(isGuest){
   document.getElementById('title').innerText="Incoming Voice Call";
   statusEl.innerText="Tap Join Call and enter the 4-digit PIN";
   btn.innerText="Join Call";
-}else{
-  // Fresh creator screen also gets Create New Room available once room starts
-  // It becomes visible as soon as Create Room is tapped, until connected
+  showRefreshIfGuest();
 }
 
 let localStream,room,isMuted=false,isListenMuted=false,seconds=0,timerInt,wakeLock=null;
-let isCallActive=false,manualDim=false,allowedPeerId=null,hasConnected=false;
+let manualDim=false,allowedPeerId=null,hasConnected=false;
 let proximitySensor=null,lightSensor=null,sensorsStarted=false;
 let lockedDeviceId = session ? (session.lockedDeviceId||null) : null;
 let sendIdentity, sendReject, identityTimer=null;
 
 btn.onclick=start;
-createNewBtn.onclick=()=>{
+function resetAndReload(){
   clearInterval(identityTimer);
   clearSession();
   hidePin();
   try{if(room)room.leave();}catch(e){}
   try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
   location.replace(location.pathname);
-};
+}
+createNewBtn.onclick=resetAndReload;
+refreshBtn.onclick=resetAndReload;
+
 document.getElementById('muteBtn').onclick=toggleMute;
 document.getElementById('endBtn').onclick=endCall;
 document.getElementById('listenBtn').onclick=toggleListen;
@@ -261,8 +262,8 @@ function stopProximitySensors(){try{if(proximitySensor)proximitySensor.stop();}c
 
 async function start(){
   if(linkExpired)return;
-  // Creator: Create New Room available from now until connected
   showCreateNewIfHost();
+  showRefreshIfGuest();
 
   if(isResume && session){
     enteredPin=session.pin;
@@ -270,19 +271,18 @@ async function start(){
     let code="";
     while(!/^\d{4}$/.test(code)){
       code=prompt("Enter 4-digit PIN (same PIN for both users):");
-      if(code===null){statusEl.innerText="❌ PIN cancelled. Tap again.";showCreateNewIfHost();return;}
+      if(code===null){statusEl.innerText="❌ PIN cancelled. Tap again.";showCreateNewIfHost();showRefreshIfGuest();return;}
       code=code.trim();
       if(!/^\d{4}$/.test(code))alert("PIN must be exactly 4 digits. Example: 8473");
     }
     enteredPin=code;
   }
   showPin(enteredPin);
-  showCreateNewIfHost();
+  showCreateNewIfHost(); showRefreshIfGuest();
 
   btn.disabled=true;
   statusEl.innerText="Connecting...";
 
-  // Parallel: PIN hash + microphone at same time, saves time
   const appIdPromise = pinToAppId(enteredPin);
   const micPromise = navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
   let privateId;
@@ -290,24 +290,20 @@ async function start(){
     [privateId, localStream] = await Promise.all([appIdPromise, micPromise]);
   }catch(e){
     statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
-    btn.disabled=false;
-    showCreateNewIfHost();
-    return;
+    btn.disabled=false; showCreateNewIfHost(); showRefreshIfGuest(); return;
   }
   keepScreenOn();
-  showCreateNewIfHost();
+  showCreateNewIfHost(); showRefreshIfGuest();
 
   if(!isGuest && !isResume){
     roomId=Math.random().toString(36).substring(2,12)+Math.random().toString(36).substring(2,6);
     expiry=Date.now()+VALID_MS;
     session={roomId,pin:enteredPin,exp:expiry,role:'host',lockedDeviceId:null};
-    saveSession(session);
-    isResume=true; // now this room can be resumed / replaced
+    saveSession(session); isResume=true;
   }else if(isGuest && !isResume){
     if(!expiry) expiry=Date.now()+VALID_MS;
     session={roomId,pin:enteredPin,exp:expiry,role:'guest',lockedDeviceId:null};
-    saveSession(session);
-    isResume=true;
+    saveSession(session); isResume=true;
   }
   lockedDeviceId=session.lockedDeviceId||null;
 
@@ -319,6 +315,7 @@ async function start(){
     showCreateNewIfHost();
   }else{
     btn.innerText="Joining...";
+    showRefreshIfGuest();
   }
 
   const remaining=expiry-Date.now();
@@ -333,31 +330,28 @@ async function start(){
   },Math.max(1000,remaining));
 
   statusEl.innerText="Connecting...";
-  showCreateNewIfHost();
+  showCreateNewIfHost(); showRefreshIfGuest();
 
-  try{
-    room=joinRoom({appId:privateId, relayUrls:RELAYS},roomId);
-  }catch(e){
-    room=joinRoom({appId:privateId},roomId);
-  }
+  try{ room=joinRoom({appId:privateId, relayUrls:RELAYS},roomId); }
+  catch(e){ room=joinRoom({appId:privateId},roomId); }
 
   const identityAction=room.makeAction('identity');
   const rejectAction=room.makeAction('reject');
   sendIdentity=identityAction[0]; sendReject=rejectAction[0];
 
   rejectAction[1]((data,peerId)=>{
-    statusEl.innerText="❌ This room is already locked to another device for 40 minutes.";
+    statusEl.innerText="❌ This room is already locked to another device. Tap Refresh to Join Another Call.";
     hidePin(); clearSession(); clearInterval(identityTimer);
     if(room)room.leave();
     if(localStream)localStream.getTracks().forEach(t=>t.stop());
     btn.disabled=false; btn.innerText="Rejected";
+    refreshBtn.classList.remove('hidden');
   });
 
   identityAction[1]((data,peerId)=>{
     if(!data || !data.deviceId) return;
     if(lockedDeviceId && lockedDeviceId!==data.deviceId){
-      sendReject({reason:'locked'},peerId);
-      return;
+      sendReject({reason:'locked'},peerId); return;
     }
     if(!lockedDeviceId){
       lockedDeviceId=data.deviceId;
@@ -367,7 +361,7 @@ async function start(){
     if(allowedPeerId===peerId) return;
     allowedPeerId=peerId; hasConnected=true;
     statusEl.innerText="Person verified, connecting voice...";
-    showCreateNewIfHost();
+    showCreateNewIfHost(); showRefreshIfGuest();
     document.getElementById('linkBox').style.display='none';
     room.addStream(localStream,peerId);
     limitAudioBandwidth();
@@ -376,12 +370,8 @@ async function start(){
   room.onPeerJoin(peerId=>{
     const sendId=()=>{ try{sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host'},peerId);}catch(e){} };
     sendId();
-    // Retry fast until voice connects, removes waiting delay if first packet missed
     clearInterval(identityTimer);
-    identityTimer=setInterval(()=>{
-      if(isCallActive){clearInterval(identityTimer);return;}
-      sendId();
-    },500);
+    identityTimer=setInterval(()=>{ if(isCallActive){clearInterval(identityTimer);return;} sendId(); },500);
     setTimeout(()=>clearInterval(identityTimer),15000);
   });
 
@@ -390,7 +380,8 @@ async function start(){
     allowedPeerId=peerId; hasConnected=true;
     clearInterval(identityTimer);
     hidePin();
-    createNewBtn.classList.add('hidden'); // connected, no longer available
+    createNewBtn.classList.add('hidden');
+    refreshBtn.classList.add('hidden');
     remoteAudio.srcObject=stream;
     remoteAudio.play().catch(()=>{});
     preferEarpiece();
@@ -408,7 +399,9 @@ async function start(){
     if(peerId!==allowedPeerId)return;
     allowedPeerId=null; isCallActive=false; hasConnected=false; stopProximitySensors();
     clearInterval(identityTimer);
-    statusEl.innerText="⚠️ Call ended / disconnected. Same link + PIN still valid. Waiting for same device to rejoin...";
+    statusEl.innerText=isGuest
+      ? "⚠️ Call ended / disconnected. Rejoin same call, or refresh to join another call."
+      : "⚠️ Call ended / disconnected. Same link + PIN still valid. Waiting for same device to rejoin...";
     showPin(enteredPin);
     document.getElementById('callScreen').classList.add('hidden');
     document.getElementById('startScreen').classList.remove('hidden');
@@ -416,11 +409,13 @@ async function start(){
     if(!isGuest){
       document.getElementById('linkBox').style.display='block';
       showCreateNewIfHost();
+    }else{
+      showRefreshIfGuest();
     }
   });
 
   if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready for 40 minutes. Waiting... Other person must enter same PIN.";},2500);
-  if(isGuest)setTimeout(()=>{if(!hasConnected && !statusEl.innerText.includes('locked'))statusEl.innerText="❌ Wrong PIN, host not found, expired, or room locked to another device.";},12000);
+  if(isGuest)setTimeout(()=>{if(!hasConnected && !statusEl.innerText.includes('locked'))statusEl.innerText="❌ Wrong PIN, host not found, expired, or locked. You can tap Refresh to Join Another Call.";},12000);
 }
 
 function toggleMute(){
