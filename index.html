@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0a0b">
@@ -45,38 +44,23 @@
 <div id="blackScreen">📞 Call ongoing<br>Move away from ear / uncover sensor or tap to wake</div>
 
 <div>
-  <div class="fancy-box">
-    <h1 class="glow-text">Welcome
-                       Meri Jaan ❤️</h1>
+  <div class="fancy-box"><h1 class="glow-text">Welcome to The Room</h1></div>
+  <div class="wave-icon">
+    <svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg>
   </div>
-
-  <div class="wave-icon" aria-label="Audio wave">
-    <svg viewBox="0 0 76 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/>
-      <rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/>
-      <rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/>
-      <rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/>
-      <rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/>
-      <rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/>
-      <rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/>
-      <rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/>
-    </svg>
-  </div>
-
   <h2 id="title">Voice Call</h2>
   <p id="status">Create a room or join from a link</p>
-  <p style="font-size:12px;">🔒 No history saved. Use Incognito in Chrome for no browser history.</p>
+  <p style="font-size:12px;">🔒 Link + PIN valid 40 minutes. Use Incognito in Chrome.</p>
   <p id="timer"></p>
-
   <div id="pinBox">
     <div class="pin-label">Your PIN</div>
     <div id="pinValue">----</div>
-    <div class="pin-note">Tell this PIN to the other person. It will hide when connected.</div>
+    <div class="pin-note">Valid 40 minutes. It will hide when connected.</div>
   </div>
 </div>
 
 <div id="linkBox">
-  <p>⚠️ One-time link - expires in 10 min or after 1 join:</p>
+  <p>⚠️ Invite link - valid 40 minutes:</p>
   <div id="link"></div>
   <button class="btn" onclick="copyLink()">Copy Link</button>
   <p style="font-size:11px;">Send link to other person. Tell PIN separately, do NOT send PIN with link.</p>
@@ -85,26 +69,13 @@
 <div>
   <div id="startScreen" style="text-align:center">
     <button class="btn" id="mainBtn">Create Room</button>
-    <p style="font-size:11px;">Tap to start / join call</p>
+    <p style="font-size:11px;" id="mainHint">Tap to start / join call</p>
   </div>
-
   <div id="callScreen" class="controls hidden">
-    <div class="btn-wrap">
-      <button class="round" id="muteBtn">🎤</button>
-      <span class="btn-label" id="muteLabel">Mute</span>
-    </div>
-    <div class="btn-wrap">
-      <button class="round end" id="endBtn">📞</button>
-      <span class="btn-label">End Call</span>
-    </div>
-    <div class="btn-wrap">
-      <button class="round" id="listenBtn">🔊</button>
-      <span class="btn-label" id="listenLabel">Listen Off</span>
-    </div>
-    <div class="btn-wrap">
-      <button class="round" id="dimBtn">🌙</button>
-      <span class="btn-label">Screen Off</span>
-    </div>
+    <div class="btn-wrap"><button class="round" id="muteBtn">🎤</button><span class="btn-label" id="muteLabel">Mute</span></div>
+    <div class="btn-wrap"><button class="round end" id="endBtn">📞</button><span class="btn-label">End Call</span></div>
+    <div class="btn-wrap"><button class="round" id="listenBtn">🔊</button><span class="btn-label" id="listenLabel">Listen Off</span></div>
+    <div class="btn-wrap"><button class="round" id="dimBtn">🌙</button><span class="btn-label">Screen Off</span></div>
   </div>
 </div>
 
@@ -113,29 +84,42 @@
 <script type="module">
 import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
 
-let enteredPin="";
+const VALID_MS = 40*60*1000;
+const SESSION_KEY = 'vc_session_v1';
+const DEVICE_KEY = 'vc_device_v1';
 
-async function getPrivateAppId(){
-  let code="";
-  while(!/^\d{4}$/.test(code)){
-    code=prompt("Enter 4-digit PIN (same PIN for both users):");
-    if(code===null)return null;
-    code=code.trim();
-    if(!/^\d{4}$/.test(code))alert("PIN must be exactly 4 digits. Example: 8473");
-  }
-  enteredPin=code;
-  // Show PIN on screen until other person connects
-  document.getElementById('pinValue').innerText=enteredPin;
-  document.getElementById('pinBox').style.display='block';
+function getDeviceId(){
+  let id = localStorage.getItem(DEVICE_KEY);
+  if(!id){ id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now(); localStorage.setItem(DEVICE_KEY,id); }
+  return id;
+}
+const myDeviceId = getDeviceId();
 
+function loadSession(){
+  try{
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
+    if(!s || Date.now() > s.exp){ localStorage.removeItem(SESSION_KEY); return null; }
+    return s;
+  }catch(e){ return null; }
+}
+function saveSession(s){ try{ localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }catch(e){} }
+function clearSession(){ try{ localStorage.removeItem(SESSION_KEY); }catch(e){} }
+
+let session = loadSession();
+let enteredPin = session ? session.pin : "";
+
+async function pinToAppId(code){
   const data=new TextEncoder().encode("my-call-secret-"+code);
   const hash=await crypto.subtle.digest("SHA-256",data);
   return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,32);
 }
+function showPin(pin){
+  document.getElementById('pinValue').innerText=pin;
+  document.getElementById('pinBox').style.display='block';
+}
 function hidePin(){
   document.getElementById('pinBox').style.display='none';
   document.getElementById('pinValue').innerText='----';
-  enteredPin="";
 }
 
 const statusEl=document.getElementById('status');
@@ -144,16 +128,35 @@ const blackScreen=document.getElementById('blackScreen');
 const remoteAudio=document.getElementById('remoteAudio');
 const hash=new URLSearchParams(location.hash.substring(1));
 let roomId=hash.get('room');
-const expiry=parseInt(hash.get('exp')||'0');
-const isGuest=!!roomId;
+let expiry=parseInt(hash.get('exp')||'0');
+let isGuest=!!roomId;
 let linkExpired=false;
-if(isGuest)history.replaceState(null,'',location.pathname);
+let isResume=false;
 
-if(isGuest&&expiry&&Date.now()>expiry){
-  linkExpired=true;
+// Resume logic: same device returning within 40 min
+if(session){
+  if(!roomId || roomId===session.roomId){
+    // Creator reopening site, or either person reopening same link
+    isResume=true;
+    roomId=session.roomId;
+    expiry=session.exp;
+    isGuest=(session.role==='guest');
+  }
+}
+if(roomId) history.replaceState(null,'',location.pathname);
+
+if(expiry && Date.now()>expiry){
+  linkExpired=true; clearSession(); session=null;
   document.getElementById('title').innerText="Link Expired";
-  statusEl.innerText="❌ This one-time link has expired. Ask for a new link.";
-  btn.innerText="Link Expired";btn.disabled=true;
+  statusEl.innerText="❌ This link + PIN expired after 40 minutes. Ask for a new link.";
+  btn.innerText="Link Expired"; btn.disabled=true;
+}else if(isResume){
+  document.getElementById('title').innerText=isGuest?"Rejoin Voice Call":"Resume Your Room";
+  const mins=Math.max(1,Math.ceil((expiry-Date.now())/60000));
+  statusEl.innerText="↩️ Same room found. Valid for "+mins+" more minute(s). Tap to rejoin with same PIN.";
+  btn.innerText=isGuest?"Rejoin Call":"Resume Room";
+  document.getElementById('mainHint').innerText="Same link + same PIN will be used";
+  showPin(session.pin);
 }else if(isGuest){
   document.getElementById('title').innerText="Incoming Voice Call";
   statusEl.innerText="Tap Join Call and enter the 4-digit PIN";
@@ -163,6 +166,8 @@ if(isGuest&&expiry&&Date.now()>expiry){
 let localStream,room,isMuted=false,isListenMuted=false,seconds=0,timerInt,wakeLock=null;
 let isCallActive=false,manualDim=false,allowedPeerId=null,hasConnected=false;
 let proximitySensor=null,lightSensor=null,sensorsStarted=false;
+let lockedDeviceId = session ? (session.lockedDeviceId||null) : null;
+let sendIdentity, sendReject;
 
 btn.onclick=start;
 document.getElementById('muteBtn').onclick=toggleMute;
@@ -170,11 +175,8 @@ document.getElementById('endBtn').onclick=endCall;
 document.getElementById('listenBtn').onclick=toggleListen;
 document.getElementById('dimBtn').onclick=()=>{manualDim=true;blackScreen.style.display='flex';};
 blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
-window.copyLink=()=>{navigator.clipboard.writeText(document.getElementById('link').innerText);statusEl.innerText="✅ One-time link copied! Tell PIN separately.";};
+window.copyLink=()=>{navigator.clipboard.writeText(document.getElementById('link').innerText);statusEl.innerText="✅ Invite link copied! Tell PIN separately.";};
 document.addEventListener('contextmenu',e=>e.preventDefault());
-
-try{localStorage.clear();sessionStorage.clear();}catch(e){}
-window.addEventListener('beforeunload',()=>{try{localStorage.clear();sessionStorage.clear();}catch(e){}if(room)room.leave();if(localStream)localStream.getTracks().forEach(t=>t.stop());});
 
 function privacyOn(){document.body.classList.add('blurred');}
 function privacyOff(){document.body.classList.remove('blurred');}
@@ -188,8 +190,7 @@ async function limitAudioBandwidth(){
     if(!room||!room.getPeers)return;
     const peers=room.getPeers();
     for(const peerId in peers){
-      const pc=peers[peerId];
-      if(!pc||!pc.getSenders)continue;
+      const pc=peers[peerId]; if(!pc||!pc.getSenders)continue;
       for(const sender of pc.getSenders()){
         if(sender.track&&sender.track.kind==='audio'){
           const params=sender.getParameters();
@@ -201,19 +202,14 @@ async function limitAudioBandwidth(){
     }
   }catch(e){}
 }
-
 async function preferEarpiece(){
-  remoteAudio.volume=0.85;
-  remoteAudio.muted=isListenMuted;
+  remoteAudio.volume=0.85; remoteAudio.muted=isListenMuted;
   try{
     if(!remoteAudio.setSinkId||!navigator.mediaDevices.enumerateDevices)return;
     const devices=await navigator.mediaDevices.enumerateDevices();
     const outputs=devices.filter(d=>d.kind==='audiooutput');
     const earpiece=outputs.find(d=>/earpiece|receiver|phone|handset/i.test(d.label)&&!/speaker|loud/i.test(d.label));
-    if(earpiece){
-      await remoteAudio.setSinkId(earpiece.deviceId);
-      statusEl.innerText="✅ Connected - Earpiece: "+(earpiece.label||"Receiver");
-    }
+    if(earpiece){ await remoteAudio.setSinkId(earpiece.deviceId); statusEl.innerText="✅ Connected - Earpiece"; }
   }catch(e){}
 }
 function toggleListen(){
@@ -221,94 +217,124 @@ function toggleListen(){
   remoteAudio.muted=isListenMuted;
   remoteAudio.volume=isListenMuted?0:0.85;
   const b=document.getElementById('listenBtn');
-  b.innerText=isListenMuted?"🔇":"🔊";
-  b.classList.toggle('muted',isListenMuted);
+  b.innerText=isListenMuted?"🔇":"🔊"; b.classList.toggle('muted',isListenMuted);
   document.getElementById('listenLabel').innerText=isListenMuted?"Listen On":"Listen Off";
   statusEl.innerText=isListenMuted?"🔇 Incoming audio muted instantly":"🔊 Incoming audio on";
 }
 async function keepScreenOn(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
-
-function setCovered(covered){if(!isCallActive||manualDim)return;blackScreen.style.display=covered?'flex':'none';}
+function setCovered(c){if(!isCallActive||manualDim)return;blackScreen.style.display=c?'flex':'none';}
 async function startProximitySensors(){
-  if(sensorsStarted)return;
-  sensorsStarted=true;
-  try{
-    if(navigator.permissions&&navigator.permissions.query){
-      await navigator.permissions.query({name:'proximity'}).catch(()=>{});
-      await navigator.permissions.query({name:'ambient-light-sensor'}).catch(()=>{});
-    }
-  }catch(e){}
-  if('ProximitySensor' in window){
-    try{
-      proximitySensor=new ProximitySensor({frequency:5});
-      proximitySensor.addEventListener('reading',()=>{
-        const near=proximitySensor.near===true||(proximitySensor.distance!==null&&proximitySensor.distance<5);
-        setCovered(near);
-      });
-      proximitySensor.start();
-    }catch(e){}
-  }
-  window.addEventListener('deviceproximity',e=>{if(e.value!==undefined)setCovered(e.value<5);});
+  if(sensorsStarted)return; sensorsStarted=true;
+  if('ProximitySensor' in window){try{proximitySensor=new ProximitySensor({frequency:5});proximitySensor.addEventListener('reading',()=>setCovered(proximitySensor.near===true||(proximitySensor.distance!==null&&proximitySensor.distance<5)));proximitySensor.start();}catch(e){}}
   window.addEventListener('userproximity',e=>{if(e.near!==undefined)setCovered(e.near===true);});
-  if('AmbientLightSensor' in window){
-    try{
-      lightSensor=new AmbientLightSensor({frequency:5});
-      lightSensor.addEventListener('reading',()=>{
-        if(lightSensor.illuminance<3)setCovered(true);
-        else if(lightSensor.illuminance>12)setCovered(false);
-      });
-      lightSensor.start();
-    }catch(e){}
-  }
+  if('AmbientLightSensor' in window){try{lightSensor=new AmbientLightSensor({frequency:5});lightSensor.addEventListener('reading',()=>{if(lightSensor.illuminance<3)setCovered(true);else if(lightSensor.illuminance>12)setCovered(false);});lightSensor.start();}catch(e){}}
 }
-function stopProximitySensors(){
-  try{if(proximitySensor)proximitySensor.stop();}catch(e){}
-  try{if(lightSensor)lightSensor.stop();}catch(e){}
-  sensorsStarted=false;blackScreen.style.display='none';
-}
+function stopProximitySensors(){try{if(proximitySensor)proximitySensor.stop();}catch(e){}try{if(lightSensor)lightSensor.stop();}catch(e){}sensorsStarted=false;blackScreen.style.display='none';}
 
 async function start(){
   if(linkExpired)return;
-  const privateId=await getPrivateAppId();
-  if(!privateId){statusEl.innerText="❌ PIN cancelled. Tap again to enter PIN.";hidePin();return;}
+
+  // PIN: reuse on resume, ask on fresh create/join
+  if(isResume && session){
+    enteredPin=session.pin;
+  }else{
+    let code="";
+    while(!/^\d{4}$/.test(code)){
+      code=prompt("Enter 4-digit PIN (same PIN for both users):");
+      if(code===null){statusEl.innerText="❌ PIN cancelled. Tap again.";return;}
+      code=code.trim();
+      if(!/^\d{4}$/.test(code))alert("PIN must be exactly 4 digits. Example: 8473");
+    }
+    enteredPin=code;
+  }
+  showPin(enteredPin);
+  const privateId=await pinToAppId(enteredPin);
+
   btn.disabled=true;
   statusEl.innerText="Asking microphone permission...";
   try{
-    localStream=await navigator.mediaDevices.getUserMedia({
-      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},
-      video:false
-    });
+    localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
   }catch(e){
     statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
-    btn.disabled=false;hidePin();return;
+    btn.disabled=false; return;
   }
   await keepScreenOn();
-  if(!isGuest){
+
+  if(!isGuest && !isResume){
     roomId=Math.random().toString(36).substring(2,12)+Math.random().toString(36).substring(2,6);
-    const exp=Date.now()+10*60*1000;
-    const link=location.origin+location.pathname+'#room='+roomId+'&exp='+exp;
+    expiry=Date.now()+VALID_MS;
+    session={roomId,pin:enteredPin,exp:expiry,role:'host',lockedDeviceId:null};
+    saveSession(session);
+  }else if(isGuest && !isResume){
+    if(!expiry) expiry=Date.now()+VALID_MS;
+    session={roomId,pin:enteredPin,exp:expiry,role:'guest',lockedDeviceId:null};
+    saveSession(session);
+  }
+  lockedDeviceId=session.lockedDeviceId||null;
+
+  if(!isGuest){
+    const link=location.origin+location.pathname+'#room='+roomId+'&exp='+expiry;
     document.getElementById('link').innerText=link;
     document.getElementById('linkBox').style.display='block';
     btn.innerText="Waiting...";
-    setTimeout(()=>{if(!hasConnected){statusEl.innerText="❌ Link expired (10 min). Create a new room.";if(room)room.leave();btn.disabled=false;btn.innerText="Create New Room";document.getElementById('linkBox').style.display='none';hidePin();}},10*60*1000);
-  }else{btn.innerText="Joining...";}
+  }else{
+    btn.innerText=isResume?"Rejoining...":"Joining...";
+  }
+
+  // Auto expire after remaining time
+  const remaining=expiry-Date.now();
+  setTimeout(()=>{
+    if(Date.now()>=expiry){
+      statusEl.innerText="❌ 40 minutes completed. Link + PIN expired.";
+      clearSession(); hidePin();
+      if(room)room.leave();
+      if(localStream)localStream.getTracks().forEach(t=>t.stop());
+      setTimeout(()=>location.replace(location.pathname),2000);
+    }
+  },Math.max(1000,remaining));
 
   statusEl.innerText="Connecting... (5-10 seconds)";
   room=joinRoom({appId:privateId},roomId);
 
-  room.onPeerJoin(peerId=>{
-    if(allowedPeerId&&allowedPeerId!==peerId)return;
-    allowedPeerId=peerId;hasConnected=true;
-    statusEl.innerText="Person joined, connecting voice... Link now used.";
+  const identityAction=room.makeAction('identity');
+  const rejectAction=room.makeAction('reject');
+  sendIdentity=identityAction[0]; sendReject=rejectAction[0];
+
+  rejectAction[1]((data,peerId)=>{
+    statusEl.innerText="❌ This room is already locked to another device for 40 minutes.";
+    hidePin(); clearSession();
+    if(room)room.leave();
+    if(localStream)localStream.getTracks().forEach(t=>t.stop());
+    btn.disabled=false; btn.innerText="Rejected";
+  });
+
+  identityAction[1]((data,peerId)=>{
+    if(!data || !data.deviceId) return;
+    // First correct PIN+link device locks the room
+    if(lockedDeviceId && lockedDeviceId!==data.deviceId){
+      sendReject({reason:'locked'},peerId);
+      return;
+    }
+    if(!lockedDeviceId){
+      lockedDeviceId=data.deviceId;
+      session.lockedDeviceId=lockedDeviceId;
+      saveSession(session);
+    }
+    allowedPeerId=peerId; hasConnected=true;
+    statusEl.innerText="Person verified, connecting voice...";
     document.getElementById('linkBox').style.display='none';
     room.addStream(localStream,peerId);
     setTimeout(limitAudioBandwidth,1000);
   });
-  room.addStream(localStream);
+
+  room.onPeerJoin(peerId=>{
+    // Do not send voice yet. First verify device identity.
+    sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host'},peerId);
+  });
 
   room.onPeerStream(async(stream,peerId)=>{
-    if(allowedPeerId&&allowedPeerId!==peerId)return;
-    allowedPeerId=peerId;hasConnected=true;
+    if(allowedPeerId && allowedPeerId!==peerId) return;
+    allowedPeerId=peerId; hasConnected=true;
     hidePin();
     remoteAudio.srcObject=stream;
     await preferEarpiece();
@@ -319,33 +345,36 @@ async function start(){
     if(!statusEl.innerText.includes('Earpiece'))statusEl.innerText="✅ Connected";
     isCallActive=true;
     startProximitySensors();
-    limitAudioBandwidth();
-    setTimeout(limitAudioBandwidth,2000);
+    limitAudioBandwidth(); setTimeout(limitAudioBandwidth,2000);
     if(!timerInt){timerInt=setInterval(()=>{seconds++;document.getElementById('timer').innerText=String(Math.floor(seconds/60)).padStart(2,'0')+":"+String(seconds%60).padStart(2,'0');},1000);}
   });
 
   room.onPeerLeave(peerId=>{
     if(peerId!==allowedPeerId)return;
-    statusEl.innerText="Call ended. No history saved. Link expired.";
-    isCallActive=false;stopProximitySensors();hidePin();clearInterval(timerInt);
-    setTimeout(()=>location.replace(location.pathname),2000);
+    // Do NOT expire room. Same device can rejoin within 40 min.
+    allowedPeerId=null; isCallActive=false; stopProximitySensors();
+    statusEl.innerText="⚠️ Other person left / disconnected. Waiting for same device to rejoin within 40 minutes...";
+    showPin(enteredPin);
+    document.getElementById('callScreen').classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+    btn.disabled=true; btn.innerText="Waiting for rejoin...";
+    if(!isGuest)document.getElementById('linkBox').style.display='block';
   });
 
-  if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready. Waiting... Other person must enter same PIN.";},3000);
-  if(isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="❌ Wrong PIN, host not found, or link already used/expired.";},15000);
+  if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready for 40 minutes. Waiting... Other person must enter same PIN.";},3000);
+  if(isGuest)setTimeout(()=>{if(!hasConnected && !statusEl.innerText.includes('locked'))statusEl.innerText="❌ Wrong PIN, host not found, expired, or room locked to another device.";},15000);
 }
 
 function toggleMute(){
   isMuted=!isMuted;
   if(localStream)localStream.getAudioTracks()[0].enabled=!isMuted;
   const b=document.getElementById('muteBtn');
-  b.innerText=isMuted?"🔇":"🎤";
-  b.classList.toggle('muted',isMuted);
+  b.innerText=isMuted?"🔇":"🎤"; b.classList.toggle('muted',isMuted);
   document.getElementById('muteLabel').innerText=isMuted?"Unmute":"Mute";
 }
 async function endCall(){
-  isCallActive=false;stopProximitySensors();hidePin();
-  try{localStorage.clear();sessionStorage.clear();}catch(e){}
+  // Intentional end = clear session, no rejoin
+  isCallActive=false; stopProximitySensors(); hidePin(); clearSession();
   if(wakeLock)await wakeLock.release();
   if(room)room.leave();
   if(localStream)localStream.getTracks().forEach(t=>t.stop());
