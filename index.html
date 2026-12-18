@@ -6,594 +6,285 @@
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0a0b">
 <title>Voice Call</title>
 <link rel="preconnect" href="https://esm.run" crossorigin>
-<link rel="dns-prefetch" href="https://esm.run">
 <link rel="modulepreload" href="https://esm.run/trystero@0.21.5/nostr">
 <style>
-  :root{color-scheme:dark}
-  *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,Arial,sans-serif}
-  html{background:#0a0a0b}
-  body{background:#0a0a0b;color:#d6d6d8;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:30px 20px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:filter .2s;overflow-y:auto}
-  body.blurred{filter:blur(30px)}
-  .wave-icon{width:100px;height:100px;border-radius:50%;background:#141416;border:1px solid #242426;display:flex;align-items:center;justify-content:center;margin:18px auto}
-  .wave-icon svg{width:66px;height:46px}
-  h2{font-weight:600;color:#e2e2e4}
-  h2,p{text-align:center} p{color:#8e8e93;margin-top:8px;line-height:1.55}
-  #timer{font-size:18px;color:#8fb8a6}
-  #quality,#remoteMute{font-size:13px;margin-top:4px}
-  #remoteMute{color:#cfa3b3;font-weight:600}
-  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#555;vertical-align:middle;margin-right:6px}
-  .controls{display:flex;gap:18px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
-  .btn-wrap{display:flex;flex-direction:column;align-items:center;gap:7px;width:64px}
-  .btn-label{font-size:11px;color:#8e8e93;text-align:center;line-height:1.25}
-  button{border:none;cursor:pointer;color:#ececee}
-  .btn{padding:15px 28px;border-radius:28px;background:#2f5f52;font-size:16px;font-weight:600;min-width:210px}
-  .btn-secondary{background:#1c1c1e;border:1px solid #2f5f52;color:#a8c8bc;margin-top:12px}
-  .btn-small{min-width:100px;padding:11px 18px;font-size:14px;margin:6px 4px 0}
-  .btn:disabled{background:#222224;color:#77777c}
-  .round{width:60px;height:60px;border-radius:50%;font-size:24px;background:#1c1c1e;border:1px solid #2a2a2c}
-  .end{background:#8f3f49;transform:rotate(135deg);border-color:#8f3f49}
-  .end.confirm{background:#d6d6d8;color:#8f3f49;transform:none;font-size:13px;font-weight:700}
-  .muted{background:#d6d6d8;color:#111}
-  #pinBox{display:none;background:#141416;padding:16px 22px;border-radius:14px;text-align:center;border:1px solid #3a2e34;margin-top:12px}
-  #pinBox .pin-label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#8e8e93}
-  #pinValue{font-size:42px;font-weight:700;letter-spacing:8px;color:#cfa3b3;margin-top:4px;padding-left:8px}
-  #pinBox .pin-note{font-size:11px;color:#8e8e93;margin-top:4px}
-  #pinEntry{display:none;margin-top:14px;text-align:center}
-  .pin-inputs{display:flex;gap:7px;justify-content:center}
-  .pin-inputs input{width:42px;height:54px;text-align:center;font-size:26px;font-weight:700;color:#ececee;background:#141416;border:1px solid #2f5f52;border-radius:12px;outline:none}
-  .pin-inputs input:focus{border-color:#cfa3b3}
-  .hidden{display:none!important}
-  .fancy-box{margin:0 auto 8px;padding:18px 24px 14px;max-width:92vw;text-align:center;border-radius:24px;background:#121214;border:1px solid #3a2e34}
-  .glow-text{font-family:"Segoe Script","Brush Script MT",cursive;font-size:42px;line-height:1.2;font-weight:400;color:#cfa3b3}
-  #blackScreen{display:none;position:fixed;inset:0;background:#000;z-index:9999;color:#2a2a2c;align-items:center;justify-content:center;font-size:14px;text-align:center;padding:20px}
+:root{color-scheme:dark}*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,Arial,sans-serif}
+html{background:#0a0a0b}body{background:#0a0a0b;color:#d6d6d8;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:30px 20px;-webkit-user-select:none;user-select:none;transition:filter .2s}
+body.blurred{filter:blur(30px)}
+.wave-icon{width:100px;height:100px;border-radius:50%;background:#141416;border:1px solid #242426;display:flex;align-items:center;justify-content:center;margin:18px auto}
+.wave-icon svg{width:66px;height:46px}h2{font-weight:600;color:#e2e2e4}h2,p{text-align:center}p{color:#8e8e93;margin-top:8px;line-height:1.55}
+#timer{font-size:18px;color:#8fb8a6}#quality,#remoteMute{font-size:13px;margin-top:4px}#remoteMute{color:#cfa3b3;font-weight:600}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#555;vertical-align:middle;margin-right:6px}
+.controls{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}.btn-wrap{display:flex;flex-direction:column;align-items:center;gap:7px;width:64px}
+.btn-label{font-size:11px;color:#8e8e93;text-align:center}button{border:none;cursor:pointer;color:#ececee}
+.btn{padding:15px 28px;border-radius:28px;background:#2f5f52;font-size:16px;font-weight:600;min-width:210px}
+.btn-secondary{background:#1c1c1e;border:1px solid #2f5f52;color:#a8c8bc;margin-top:12px}
+.btn-small{min-width:100px;padding:11px 18px;font-size:14px;margin-top:8px}.btn:disabled{background:#222224;color:#77777c}
+.round{width:60px;height:60px;border-radius:50%;font-size:24px;background:#1c1c1e;border:1px solid #2a2a2c}
+.end{background:#8f3f49;transform:rotate(135deg)}.end.confirm{background:#d6d6d8;color:#8f3f49;transform:none;font-size:13px;font-weight:700}
+.muted{background:#d6d6d8;color:#111}
+#pinBox{display:none;background:#141416;padding:16px 22px;border-radius:14px;text-align:center;border:1px solid #3a2e34;margin-top:12px}
+.pin-label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#8e8e93}
+#pinValue{font-size:42px;font-weight:700;letter-spacing:8px;color:#cfa3b3;margin-top:4px;padding-left:8px}
+.pin-note{font-size:11px;color:#8e8e93;margin-top:4px}
+#pinEntry{display:none;margin-top:14px;text-align:center}.pin-inputs{display:flex;gap:7px;justify-content:center}
+.pin-inputs input{width:42px;height:54px;text-align:center;font-size:26px;font-weight:700;color:#ececee;background:#141416;border:1px solid #2f5f52;border-radius:12px;outline:none}
+.hidden{display:none!important}
+.fancy-box{margin:0 auto 8px;padding:18px 24px 14px;max-width:92vw;text-align:center;border-radius:24px;background:#121214;border:1px solid #3a2e34}
+.glow-text{font-family:"Segoe Script","Brush Script MT",cursive;font-size:42px;line-height:1.2;color:#cfa3b3}
+#blackScreen{display:none;position:fixed;inset:0;background:#000;z-index:9999;color:#2a2a2c;align-items:center;justify-content:center;font-size:14px;text-align:center;padding:20px}
 </style>
 </head>
 <body>
-<div id="blackScreen">📞 Call ongoing<br>Move away from ear / uncover sensor or tap to wake</div>
+<div id="blackScreen">📞 Call ongoing<br>Move away from ear or tap to wake</div>
 <div>
-  <div class="fancy-box"><h1 class="glow-text">Welcome to My App ❤️</h1></div>
-  <div class="wave-icon"><svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg></div>
-  <h2 id="title">Voice Call</h2>
-  <p id="status">Create a room or join a call</p>
-  <p style="font-size:12px;">🔒 7-digit PIN valid 2 hours for joining. Call can continue longer.</p>
-  <p id="timer"></p>
-  <p id="quality" class="hidden"><span class="dot" id="qDot"></span><span id="qText">Checking quality...</span></p>
-  <p id="remoteMute" class="hidden">🔇 Other person muted mic</p>
-  <div id="pinBox">
-    <div class="pin-label">Your 7-Digit PIN</div>
-    <div id="pinValue">-------</div>
-    <div class="pin-note" id="pinCountdown">Tell this PIN to receiver.</div>
-    <button class="btn btn-small" id="copyPinBtn">Copy PIN</button>
-  </div>
-  <div id="pinEntry">
-    <p>Enter 7-digit PIN given by caller</p>
-    <div class="pin-inputs" id="pinInputs">
-      <input inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code">
-      <input inputmode="numeric" pattern="[0-9]*" maxlength="1">
-      <input inputmode="numeric" pattern="[0-9]*" maxlength="1">
-      <input inputmode="numeric" pattern="[0-9]*" maxlength="1">
-      <input inputmode="numeric" pattern="[0-9]*" maxlength="1">
-      <input inputmode="numeric" pattern="[0-9]*" maxlength="1">
-      <input inputmode="numeric" pattern="[0-9]*" maxlength="1">
-    </div>
-    <button class="btn btn-secondary btn-small" id="cancelPinBtn">Cancel</button>
-  </div>
+<div class="fancy-box"><h1 class="glow-text">Welcome to My App ❤️</h1></div>
+<div class="wave-icon"><svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg></div>
+<h2 id="title">Voice Call</h2>
+<p id="status">Create a room or join a call</p>
+<p style="font-size:12px">🔒 7-digit PIN valid 2 hours for joining. Call can continue longer.</p>
+<p id="timer"></p>
+<p id="quality" class="hidden"><span class="dot" id="qDot"></span><span id="qText"></span></p>
+<p id="remoteMute" class="hidden">🔇 Other person muted mic</p>
+<div id="pinBox"><div class="pin-label">7-Digit PIN</div><div id="pinValue">-------</div><div class="pin-note" id="pinCountdown"></div><button class="btn btn-small" id="copyPinBtn">Copy PIN</button></div>
+<div id="pinEntry"><p>Enter 7-digit PIN given by caller</p><div class="pin-inputs" id="pinInputs">
+<input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1">
+</div><button class="btn btn-secondary btn-small" id="cancelPinBtn">Cancel</button></div>
 </div>
 <div>
-  <div id="startScreen" style="text-align:center">
-    <button class="btn" id="createBtn">Create Room</button><br>
-    <button class="btn btn-secondary" id="joinBtn">Join Call</button><br>
-    <button class="btn btn-secondary hidden" id="resetBtn">Create New Room</button>
-    <p style="font-size:11px;" id="mainHint">Caller: Create Room &nbsp;|&nbsp; Receiver: Join Call</p>
-  </div>
-  <div id="callScreen" class="controls hidden">
-    <div class="btn-wrap"><button class="round" id="muteBtn">🎤</button><span class="btn-label" id="muteLabel">Mute</span></div>
-    <div class="btn-wrap"><button class="round end" id="endBtn">📞</button><span class="btn-label" id="endLabel">End Call</span></div>
-    <div class="btn-wrap"><button class="round" id="listenBtn">🔊</button><span class="btn-label" id="listenLabel">Listen Off</span></div>
-    <div class="btn-wrap"><button class="round" id="speakerBtn">📢</button><span class="btn-label" id="speakerLabel">Speaker</span></div>
-    <div class="btn-wrap"><button class="round" id="dimBtn">🌙</button><span class="btn-label">Screen Off</span></div>
-  </div>
+<div id="startScreen" style="text-align:center">
+<button class="btn" id="createBtn">Create Room</button><br>
+<button class="btn btn-secondary" id="joinBtn">Join Call</button><br>
+<button class="btn btn-secondary hidden" id="resetBtn">Create New Room</button>
+<p style="font-size:11px" id="mainHint">Caller: Create Room | Receiver: Join Call</p>
+</div>
+<div id="callScreen" class="controls hidden">
+<div class="btn-wrap"><button class="round" id="muteBtn">🎤</button><span class="btn-label" id="muteLabel">Mute</span></div>
+<div class="btn-wrap"><button class="round end" id="endBtn">📞</button><span class="btn-label" id="endLabel">End Call</span></div>
+<div class="btn-wrap"><button class="round" id="listenBtn">🔊</button><span class="btn-label" id="listenLabel">Listen Off</span></div>
+<div class="btn-wrap"><button class="round" id="speakerBtn">📢</button><span class="btn-label" id="speakerLabel">Speaker</span></div>
+<div class="btn-wrap"><button class="round" id="dimBtn">🌙</button><span class="btn-label">Screen Off</span></div>
+</div>
 </div>
 <audio id="remoteAudio" autoplay playsinline></audio>
-
 <script type="module">
-import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
-const VALID_MS=2*60*60*1000, SESSION_KEY='vc_session_v3_pin7', DEVICE_KEY='vc_device_v1', AUTO_KEY='vc_auto_resume';
+import {joinRoom} from 'https://esm.run/trystero@0.21.5/nostr';
+const VALID_MS=2*60*60*1000,SESSION_KEY='vc_session_v4_clean',DEVICE_KEY='vc_device_v1';
 const APP_ID='sj233544-voice-call-v3';
 const RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.nostr.band','wss://nostr.mom','wss://relay.snort.social','wss://relay.primal.net','wss://offchain.pub','wss://relay.nostr.bg'];
-const RTC_CONFIG={iceServers:[
-  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
-  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
-],iceCandidatePoolSize:4};
-try{localStorage.removeItem('vc_session_v1');localStorage.removeItem('vc_session_v2_nopin');}catch(e){}
+const RTC_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}],iceCandidatePoolSize:4};
+// Clear all old stuck sessions
+try{['vc_session_v1','vc_session_v2_nopin','vc_session_v3_pin7','vc_auto_resume'].forEach(k=>localStorage.removeItem(k));}catch(e){}
 if(location.hash)history.replaceState(null,'',location.pathname);
+RELAYS.forEach(u=>{try{const ws=new WebSocket(u);ws.onopen=ws.onerror=()=>{try{ws.close()}catch(e){}};setTimeout(()=>{try{ws.close()}catch(e){}},4000)}catch(e){}});
 
-const pageLoadedAt=Date.now();let lastSeenAt=Date.now();
-function warmRelays(){
-  RELAYS.forEach(url=>{try{const ws=new WebSocket(url);const t=setTimeout(()=>{try{ws.close();}catch(e){}},4000);ws.onopen=()=>{clearTimeout(t);try{ws.close();}catch(e){}};ws.onerror=()=>{clearTimeout(t);try{ws.close();}catch(e){}};}catch(e){}});
-}
-warmRelays();
+const $=id=>document.getElementById(id);
+const statusEl=$('status'),createBtn=$('createBtn'),joinBtn=$('joinBtn'),resetBtn=$('resetBtn'),copyPinBtn=$('copyPinBtn'),remoteAudio=$('remoteAudio'),blackScreen=$('blackScreen');
+remoteAudio.volume=.95;
+let myDeviceId=localStorage.getItem(DEVICE_KEY);
+if(!myDeviceId){myDeviceId=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();localStorage.setItem(DEVICE_KEY,myDeviceId);}
 
-function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();localStorage.setItem(DEVICE_KEY,id);}return id;}
-const myDeviceId=getDeviceId();
-function loadSession(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(!s||Date.now()>s.exp){localStorage.removeItem(SESSION_KEY);localStorage.removeItem(AUTO_KEY);return null;}return s;}catch(e){return null;}}
-function saveSession(s){try{localStorage.setItem(SESSION_KEY,JSON.stringify(s));}catch(e){}}
-function clearSession(){try{localStorage.removeItem(SESSION_KEY);localStorage.removeItem(AUTO_KEY);}catch(e){}}
-function generatePin(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(1000000+(a[0]%9000000));}
-async function pinToRoomId(pin){const d=new TextEncoder().encode("sj233544-voice-call-"+pin);const h=await crypto.subtle.digest("SHA-256",d);return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,36);}
+function loadSession(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(!s||Date.now()>s.exp){localStorage.removeItem(SESSION_KEY);return null}return s}catch(e){return null}}
+function saveSession(){try{localStorage.setItem(SESSION_KEY,JSON.stringify(session))}catch(e){}}
+function clearSession(){try{localStorage.removeItem(SESSION_KEY)}catch(e){}}
 let session=loadSession();
+let isGuest=false,isResume=false,pin='',roomId=null,expiry=0,pinExpired=false,remoteEnded=false;
+let localStream=null,room=null,isMuted=false,isListenMuted=false,isSpeaker=false,seconds=0,timerInt=null,wakeLock=null,manualDim=false;
+let allowedPeerId=null,hasConnected=false,everConnected=false,isCallActive=false,callStarted=false,lockedDeviceId=null,lastPeerSeen=0,endConfirmUntil=0;
+let sendIdentity,sendReject,sendMute,sendPing,sendBye,identityTimer,countdownInt,qualityInt,heartbeatInt;
+const activePeers=new Set(),streamSentTo=new Set();
+let proximitySensor=null,lightSensor=null,sensorsStarted=false;
 
-const statusEl=document.getElementById('status');
-const createBtn=document.getElementById('createBtn'),joinBtn=document.getElementById('joinBtn'),resetBtn=document.getElementById('resetBtn'),copyPinBtn=document.getElementById('copyPinBtn');
-const blackScreen=document.getElementById('blackScreen'),remoteAudio=document.getElementById('remoteAudio');
-remoteAudio.preservesPitch=false;remoteAudio.volume=0.95;
-
-let isGuest=false,isResume=false,pin="",roomId=null,expiry=0,pinExpired=false,remoteEnded=false,endedMode=false;
-function showPin(p){
-  document.getElementById('pinValue').innerText=p;
-  document.getElementById('pinBox').style.display='block';
-  // Receiver: only PIN, no action button. Caller: Copy PIN only.
-  copyPinBtn.style.display=isGuest?'none':'inline-block';
-  startCountdown();
-}
-function hidePin(){document.getElementById('pinBox').style.display='none';document.getElementById('pinValue').innerText='-------';}
+function showPin(){ $('pinValue').innerText=pin; $('pinBox').style.display='block'; copyPinBtn.style.display=isGuest?'none':'inline-block'; startCountdown(); }
+function hidePin(){ $('pinBox').style.display='none'; }
+function freshReload(){ location.replace(location.pathname+'?fresh='+Date.now()); }
 
 if(session){
-  isResume=true;isGuest=(session.role==='guest');pin=session.pin;roomId=session.roomId;expiry=session.exp;
-  const mins=Math.max(1,Math.ceil((expiry-Date.now())/60000));
-  document.getElementById('title').innerText=isGuest?"Rejoin Voice Call":"Resume Your Room";
-  statusEl.innerText=isGuest?"↩️ Previous call found. PIN valid for "+mins+" more minute(s).":"↩️ Same room found. PIN valid for "+mins+" more minute(s). Tell receiver this PIN.";
-  createBtn.innerText=isGuest?"Rejoin Call":"Resume Room";
+  isResume=true;isGuest=session.role==='guest';pin=session.pin;roomId=session.roomId;expiry=session.exp;lockedDeviceId=session.lockedDeviceId||null;
+  $('title').innerText=isGuest?'Rejoin Voice Call':'Resume Your Room';
+  statusEl.innerText=isGuest?'Previous call found. Tap Rejoin Call.':'Previous room found. Tap Resume Room.';
+  createBtn.innerText=isGuest?'Rejoin Call':'Resume Room';
   joinBtn.classList.add('hidden');
-  resetBtn.innerText=isGuest?"Refresh to Join Another Call":"Create New Room";
-  resetBtn.classList.remove('hidden');
-  document.getElementById('mainHint').innerText=isGuest?"Rejoin same PIN, or refresh for another call":"Resume same PIN, or create a fresh new room";
-  showPin(pin);
+  resetBtn.innerText=isGuest?'Refresh to Join Another Call':'Create New Room';
+  resetBtn.classList.remove('hidden');resetBtn.disabled=false;
+  $('mainHint').innerText=isGuest?'Rejoin same PIN, or refresh for another call':'Resume same PIN, or create fresh new room';
+  showPin();
 }
 
-let localStream,room,isMuted=false,isListenMuted=false,isSpeaker=false,seconds=0,timerInt,wakeLock=null;
-let manualDim=false,allowedPeerId=null,hasConnected=false,everConnected=false,isCallActive=false,callStarted=false;
-let proximitySensor=null,lightSensor=null,sensorsStarted=false,endConfirmUntil=0,lastPeerSeen=0;
-let lockedDeviceId=session?(session.lockedDeviceId||null):null;
-let sendIdentity,sendReject,sendMute,sendPing,sendBye,identityTimer=null,countdownInt=null,qualityInt=null,heartbeatInt=null,reconnectReloadTimer=null;
-const activePeers=new Set(),streamSentTo=new Set();
-
-// Main button: after call ended, Resume/Rejoin reloads fresh and auto-joins same PIN
-createBtn.onclick=()=>{
-  if(endedMode){
-    if(pinExpired||Date.now()>expiry){resetAndReload();return;}
-    try{localStorage.setItem(AUTO_KEY,'1');}catch(e){}
-    cleanupCall();
-    location.replace(location.pathname+'?fresh='+Date.now());
-    return;
-  }
-  start(isResume?isGuest:false);
+createBtn.onclick=()=>start(isResume?isGuest:false);
+joinBtn.onclick=()=>{
+  $('pinEntry').style.display='block';createBtn.classList.add('hidden');joinBtn.classList.add('hidden');
+  document.querySelectorAll('#pinInputs input').forEach(i=>i.value='');
+  setTimeout(()=>document.querySelector('#pinInputs input').focus(),100);
+  statusEl.innerText='Enter 7-digit PIN';
 };
-joinBtn.onclick=showPinEntry;
-function cleanupCall(){
-  clearInterval(identityTimer);clearInterval(qualityInt);clearInterval(heartbeatInt);clearTimeout(reconnectReloadTimer);
-  try{if(room)room.leave();}catch(e){}
-  try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
-  room=null;localStream=null;callStarted=false;isCallActive=false;hasConnected=false;
-  activePeers.clear();streamSentTo.clear();allowedPeerId=null;
-}
-function resetAndReload(){
-  clearInterval(countdownInt);
-  clearSession();hidePin();cleanupCall();
-  location.replace(location.pathname+'?fresh='+Date.now());
-}
-resetBtn.onclick=resetAndReload;
-document.getElementById('muteBtn').onclick=toggleMute;
-document.getElementById('endBtn').onclick=endCall;
-document.getElementById('listenBtn').onclick=toggleListen;
-document.getElementById('speakerBtn').onclick=toggleSpeaker;
-document.getElementById('dimBtn').onclick=()=>{manualDim=true;blackScreen.style.display='flex';};
-blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
-copyPinBtn.onclick=async()=>{try{await navigator.clipboard.writeText(pin);statusEl.innerText="✅ PIN copied: "+pin;}catch(e){statusEl.innerText="PIN: "+pin;}};
-document.addEventListener('contextmenu',e=>e.preventDefault());
-function privacyOn(){document.body.classList.add('blurred');}
-function privacyOff(){document.body.classList.remove('blurred');}
-document.addEventListener('visibilitychange',async()=>{
-  if(document.hidden){privacyOn();lastSeenAt=Date.now();}
-  else{
-    privacyOff();
-    if(!isCallActive&&!callStarted&&(Date.now()-lastSeenAt>10*60*1000||Date.now()-pageLoadedAt>60*60*1000)){
-      loadSession();location.replace(location.pathname+'?fresh='+Date.now());return;
-    }
-    if(!callStarted)warmRelays();
-    if(localStream)await keepScreenOn();
-  }
-});
-window.addEventListener('pageshow',e=>{
-  if(e.persisted&&!isCallActive&&!callStarted)location.replace(location.pathname+'?fresh='+Date.now());
-  else if(!callStarted)warmRelays();
-});
-window.addEventListener('blur',privacyOn);window.addEventListener('focus',privacyOff);window.addEventListener('pagehide',privacyOn);
-window.addEventListener('online',()=>{warmRelays();if(isCallActive)statusEl.innerText="✅ Back online";});
-window.addEventListener('offline',()=>{if(isCallActive)statusEl.innerText="⚠️ Internet disconnected, reconnecting...";});
-
+resetBtn.onclick=()=>{clearSession();freshReload();};
+copyPinBtn.onclick=async()=>{try{await navigator.clipboard.writeText(pin);statusEl.innerText='✅ PIN copied: '+pin}catch(e){statusEl.innerText='PIN: '+pin}};
+$('cancelPinBtn').onclick=()=>{$('pinEntry').style.display='none';createBtn.classList.remove('hidden');joinBtn.classList.remove('hidden');statusEl.innerText='Create a room or join a call';};
 const pinInputs=[...document.querySelectorAll('#pinInputs input')];
-function showPinEntry(){
-  document.getElementById('pinEntry').style.display='block';
-  createBtn.classList.add('hidden');joinBtn.classList.add('hidden');
-  pinInputs.forEach(i=>i.value='');
-  setTimeout(()=>pinInputs[0].focus(),100);
-  statusEl.innerText="Enter 7-digit PIN";
-}
-document.getElementById('cancelPinBtn').onclick=()=>{
-  document.getElementById('pinEntry').style.display='none';
-  createBtn.classList.remove('hidden');joinBtn.classList.remove('hidden');
-  statusEl.innerText="Create a room or join a call";
-};
 pinInputs.forEach((input,idx)=>{
-  input.addEventListener('input',()=>{
-    input.value=input.value.replace(/\D/g,'').slice(-1);
-    if(input.value&&idx<6)pinInputs[idx+1].focus();
+  input.oninput=()=>{input.value=input.value.replace(/\D/g,'').slice(-1);if(input.value&&idx<6)pinInputs[idx+1].focus();
     const code=pinInputs.map(i=>i.value).join('');
-    if(/^\d{7}$/.test(code)){
-      document.getElementById('pinEntry').style.display='none';
-      createBtn.classList.remove('hidden');start(true,code);
-    }
-  });
-  input.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!input.value&&idx>0)pinInputs[idx-1].focus();});
-  input.addEventListener('paste',e=>{
-    e.preventDefault();
-    const text=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,7);
-    text.split('').forEach((ch,i)=>{if(pinInputs[i])pinInputs[i].value=ch;});
-    if(text.length===7){
-      document.getElementById('pinEntry').style.display='none';
-      createBtn.classList.remove('hidden');start(true,text);
-    }else if(text.length)pinInputs[Math.min(text.length,6)].focus();
-  });
+    if(/^\d{7}$/.test(code)){$('pinEntry').style.display='none';createBtn.classList.remove('hidden');start(true,code);}};
+  input.onkeydown=e=>{if(e.key==='Backspace'&&!input.value&&idx>0)pinInputs[idx-1].focus();};
 });
+$('muteBtn').onclick=()=>{isMuted=!isMuted;if(localStream)localStream.getAudioTracks()[0].enabled=!isMuted;
+  $('muteBtn').innerText=isMuted?'🔇':'🎤';$('muteBtn').classList.toggle('muted',isMuted);$('muteLabel').innerText=isMuted?'Unmute':'Mute';
+  statusEl.innerText=isMuted?'🔇 You muted your mic':'🎤 Your mic is on';try{sendMute&&sendMute({muted:isMuted},allowedPeerId)}catch(e){}};
+$('listenBtn').onclick=()=>{isListenMuted=!isListenMuted;remoteAudio.muted=isListenMuted;remoteAudio.volume=isListenMuted?0:.95;
+  $('listenBtn').innerText=isListenMuted?'🔇':'🔊';$('listenBtn').classList.toggle('muted',isListenMuted);$('listenLabel').innerText=isListenMuted?'Listen On':'Listen Off';};
+$('speakerBtn').onclick=async()=>{isSpeaker=!isSpeaker;$('speakerBtn').classList.toggle('muted',isSpeaker);$('speakerLabel').innerText=isSpeaker?'Earpiece':'Speaker';
+  try{if(remoteAudio.setSinkId){const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput');
+  const t=isSpeaker?devs.find(d=>/speaker|loud/i.test(d.label)):devs.find(d=>/earpiece|receiver/i.test(d.label)&&!/speaker/i.test(d.label));
+  await remoteAudio.setSinkId(t?t.deviceId:'');}}catch(e){}
+  statusEl.innerText=isSpeaker?'📢 Speaker on':'📞 Earpiece';};
+$('dimBtn').onclick=()=>{manualDim=true;blackScreen.style.display='flex';};
+blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
+$('endBtn').onclick=endCall;
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('blurred',document.hidden);});
+window.addEventListener('blur',()=>document.body.classList.add('blurred'));
+window.addEventListener('focus',()=>document.body.classList.remove('blurred'));
 
-function startCountdown(){
-  clearInterval(countdownInt);
-  const el=document.getElementById('pinCountdown');
-  const tick=()=>{
-    const left=expiry-Date.now();
-    if(left<=0){
-      pinExpired=true;
-      el.innerText=isCallActive?"PIN expired for joining. Call will continue.":"PIN expired. Create new room / join with new PIN.";
-      clearInterval(countdownInt);
-      if(!isCallActive&&callStarted&&!everConnected)statusEl.innerText="❌ PIN expired for joining. Tap refresh / create new room.";
-      return;
-    }
-    const h=Math.floor(left/3600000),m=Math.floor((left%3600000)/60000),s=Math.floor((left%60000)/1000);
-    el.innerText="PIN valid for joining: "+h+":"+String(m).padStart(2,'0')+":"+String(s).padStart(2,'0')+" left";
-  };
-  tick();countdownInt=setInterval(tick,1000);
-}
-function connectAlert(){
-  try{navigator.vibrate&&navigator.vibrate([120,60,120]);}catch(e){}
-  try{
-    const ctx=new (window.AudioContext||window.webkitAudioContext)();
-    const o=ctx.createOscillator(),g=ctx.createGain();
-    o.frequency.value=880;g.gain.value=0.06;o.connect(g);g.connect(ctx.destination);
-    o.start();g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.35);o.stop(ctx.currentTime+0.36);
-  }catch(e){}
-}
-async function checkQuality(){
-  if(!room||!room.getPeers||!isCallActive)return;
-  try{
-    const peers=room.getPeers();let rtt=null,jitter=0,lost=0,received=0;
-    for(const id in peers){const pc=peers[id];if(!pc||!pc.getStats)continue;
-      const stats=await pc.getStats();
-      stats.forEach(r=>{
-        if(r.type==='candidate-pair'&&r.state==='succeeded'&&r.currentRoundTripTime!=null)rtt=r.currentRoundTripTime*1000;
-        if(r.type==='inbound-rtp'&&r.kind==='audio'){jitter=(r.jitter||0)*1000;lost=r.packetsLost||0;received=r.packetsReceived||0;}
-      });
-    }
-    const lossPct=received?lost/(lost+received)*100:0;
-    const dot=document.getElementById('qDot'),txt=document.getElementById('qText');
-    document.getElementById('quality').classList.remove('hidden');
-    if(rtt===null){dot.style.background='#e0b341';txt.innerText='Quality: checking...';}
-    else if(rtt<180&&jitter<40&&lossPct<3){dot.style.background='#3fbf6f';txt.innerText='Quality: Good';}
-    else if(rtt<400&&jitter<90&&lossPct<8){dot.style.background='#e0b341';txt.innerText='Quality: Weak internet';}
-    else{dot.style.background='#d9534f';txt.innerText='Quality: Poor internet';}
-  }catch(e){}
-}
-function applyLowLatency(){
-  try{
-    if(!room||!room.getPeers)return;const peers=room.getPeers();
-    for(const id in peers){const pc=peers[id];if(!pc)continue;
-      if(pc.getSenders)for(const s of pc.getSenders())if(s.track&&s.track.kind==='audio'){
-        const p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
-        p.encodings[0].maxBitrate=48000;p.encodings[0].priority='high';p.encodings[0].networkPriority='high';
-        s.setParameters(p).catch(()=>{});
-      }
-      if(pc.getReceivers)for(const r of pc.getReceivers())if(r.track&&r.track.kind==='audio'){
-        try{r.jitterBufferTarget=0;}catch(e){}
-        try{r.playoutDelayHint=0;}catch(e){}
-      }
-    }
-  }catch(e){}
-}
-function broadcastMute(peerId){try{if(sendMute)sendMute({muted:isMuted},peerId);}catch(e){}}
-function toggleListen(){
-  isListenMuted=!isListenMuted;remoteAudio.muted=isListenMuted;remoteAudio.volume=isListenMuted?0:0.95;
-  const b=document.getElementById('listenBtn');b.innerText=isListenMuted?"🔇":"🔊";b.classList.toggle('muted',isListenMuted);
-  document.getElementById('listenLabel').innerText=isListenMuted?"Listen On":"Listen Off";
-  statusEl.innerText=isListenMuted?"🔇 Incoming audio muted instantly":"🔊 Incoming audio on";
-}
-async function toggleSpeaker(){
-  isSpeaker=!isSpeaker;
-  const b=document.getElementById('speakerBtn');b.classList.toggle('muted',isSpeaker);
-  document.getElementById('speakerLabel').innerText=isSpeaker?"Earpiece":"Speaker";
-  try{
-    if(remoteAudio.setSinkId&&navigator.mediaDevices.enumerateDevices){
-      const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput');
-      const target=isSpeaker?devs.find(d=>/speaker|loud/i.test(d.label)):devs.find(d=>/earpiece|receiver|handset/i.test(d.label)&&!/speaker|loud/i.test(d.label));
-      if(target)await remoteAudio.setSinkId(target.deviceId);else await remoteAudio.setSinkId('');
-    }
-  }catch(e){}
-  remoteAudio.volume=isListenMuted?0:1;
-  statusEl.innerText=isSpeaker?"📢 Speaker on":"📞 Earpiece";
-}
-async function keepScreenOn(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
-function setCovered(c){if(!isCallActive||manualDim)return;blackScreen.style.display=c?'flex':'none';}
-async function startProximitySensors(){
-  if(sensorsStarted)return;sensorsStarted=true;
-  if('ProximitySensor' in window){try{proximitySensor=new ProximitySensor({frequency:5});proximitySensor.addEventListener('reading',()=>setCovered(proximitySensor.near===true||(proximitySensor.distance!==null&&proximitySensor.distance<5)));proximitySensor.start();}catch(e){}}
-  window.addEventListener('userproximity',e=>{if(e.near!==undefined)setCovered(e.near===true);});
-  if('AmbientLightSensor' in window){try{lightSensor=new AmbientLightSensor({frequency:5});lightSensor.addEventListener('reading',()=>{if(lightSensor.illuminance<3)setCovered(true);else if(lightSensor.illuminance>12)setCovered(false);});lightSensor.start();}catch(e){}}
-}
-function stopProximitySensors(){try{if(proximitySensor)proximitySensor.stop();}catch(e){}try{if(lightSensor)lightSensor.stop();}catch(e){}sensorsStarted=false;blackScreen.style.display='none';}
-function sendStreamFast(peerId){
-  if(!localStream||streamSentTo.has(peerId))return;
-  if(isCallActive&&allowedPeerId&&allowedPeerId!==peerId)return;
-  streamSentTo.add(peerId);
-  try{room.addStream(localStream,peerId);}catch(e){}
-  applyLowLatency();
-}
-function startIdentityRetry(peerId){
-  const sendId=()=>{try{sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host',muted:isMuted},peerId);}catch(e){}};
-  sendId();clearInterval(identityTimer);
-  identityTimer=setInterval(()=>{if(isCallActive){clearInterval(identityTimer);return;}sendId();},200);
-  setTimeout(()=>clearInterval(identityTimer),30000);
-}
-function startHeartbeat(){
-  clearInterval(heartbeatInt);lastPeerSeen=Date.now();
-  heartbeatInt=setInterval(()=>{
-    if(allowedPeerId&&sendPing){try{sendPing({t:Date.now(),muted:isMuted},allowedPeerId);}catch(e){}}
-    if(isCallActive&&lastPeerSeen&&Date.now()-lastPeerSeen>12000)statusEl.innerText="🔄 Connection weak, reconnecting...";
-  },3000);
-}
-function showEnded(message){
-  remoteEnded=true;endedMode=true;
-  try{localStorage.removeItem(AUTO_KEY);}catch(e){}
-  stopProximitySensors();
-  clearInterval(qualityInt);clearInterval(heartbeatInt);clearInterval(identityTimer);clearTimeout(reconnectReloadTimer);
-  document.getElementById('quality').classList.add('hidden');
-  document.getElementById('remoteMute').classList.add('hidden');
-  document.getElementById('callScreen').classList.add('hidden');
-  document.getElementById('startScreen').classList.remove('hidden');
-  statusEl.innerText=message;
+function startCountdown(){clearInterval(countdownInt);const el=$('pinCountdown');
+  const tick=()=>{const left=expiry-Date.now();
+    if(left<=0){pinExpired=true;el.innerText=isCallActive?'PIN expired for joining. Call will continue.':'PIN expired.';clearInterval(countdownInt);return;}
+    const h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000),s=Math.floor(left%60000/1000);
+    el.innerText='PIN valid for joining: '+h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+' left';};
+  tick();countdownInt=setInterval(tick,1000);}
+function connectAlert(){try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}
+  try{const ctx=new(window.AudioContext||window.webkitAudioContext)(),o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.value=880;g.gain.value=.06;o.connect(g);g.connect(ctx.destination);o.start();
+  g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.35);o.stop(ctx.currentTime+.36);}catch(e){}}
+function applyLowLatency(){try{if(!room||!room.getPeers)return;const peers=room.getPeers();
+  for(const id in peers){const pc=peers[id];if(!pc)continue;
+    pc.getSenders&&pc.getSenders().forEach(s=>{if(s.track&&s.track.kind==='audio'){const p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=48000;p.encodings[0].priority='high';s.setParameters(p).catch(()=>{});}});
+    pc.getReceivers&&pc.getReceivers().forEach(r=>{if(r.track&&r.track.kind==='audio'){try{r.jitterBufferTarget=0}catch(e){}try{r.playoutDelayHint=0}catch(e){}}});}}catch(e){}}
+async function checkQuality(){if(!room||!isCallActive)return;try{const peers=room.getPeers();let rtt=null;
+  for(const id in peers){const stats=await peers[id].getStats();stats.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&r.currentRoundTripTime!=null)rtt=r.currentRoundTripTime*1000;});}
+  $('quality').classList.remove('hidden');
+  if(rtt===null){$('qDot').style.background='#e0b341';$('qText').innerText='Quality: checking...';}
+  else if(rtt<180){$('qDot').style.background='#3fbf6f';$('qText').innerText='Quality: Good';}
+  else if(rtt<400){$('qDot').style.background='#e0b341';$('qText').innerText='Quality: Weak internet';}
+  else{$('qDot').style.background='#d9534f';$('qText').innerText='Quality: Poor internet';}}catch(e){}}
+function setCovered(c){if(isCallActive&&!manualDim)blackScreen.style.display=c?'flex':'none';}
+function startSensors(){if(sensorsStarted)return;sensorsStarted=true;
+  try{if('ProximitySensor' in window){proximitySensor=new ProximitySensor({frequency:5});proximitySensor.addEventListener('reading',()=>setCovered(proximitySensor.near===true));proximitySensor.start();}}catch(e){}
+  try{if('AmbientLightSensor' in window){lightSensor=new AmbientLightSensor({frequency:5});lightSensor.addEventListener('reading',()=>{if(lightSensor.illuminance<3)setCovered(true);else if(lightSensor.illuminance>12)setCovered(false);});lightSensor.start();}}catch(e){}}
+function stopSensors(){try{proximitySensor&&proximitySensor.stop()}catch(e){}try{lightSensor&&lightSensor.stop()}catch(e){}sensorsStarted=false;blackScreen.style.display='none';}
+function sendStreamFast(id){if(!localStream||streamSentTo.has(id))return;if(isCallActive&&allowedPeerId&&allowedPeerId!==id)return;
+  streamSentTo.add(id);try{room.addStream(localStream,id)}catch(e){}applyLowLatency();}
+function endedScreen(msg){
+  remoteEnded=true;isCallActive=false;hasConnected=false;callStarted=false;stopSensors();
+  clearInterval(qualityInt);clearInterval(heartbeatInt);clearInterval(identityTimer);
+  $('quality').classList.add('hidden');$('remoteMute').classList.add('hidden');
+  $('callScreen').classList.add('hidden');$('startScreen').classList.remove('hidden');
+  statusEl.innerText=msg;
   const expired=pinExpired||Date.now()>expiry;
-  if(expired){pinExpired=true;hidePin();}
-  else showPin(pin);
-  // Both buttons enabled and clickable after call ends
-  createBtn.classList.remove('hidden');
-  createBtn.disabled=false;
-  createBtn.innerText=expired?"Create New Room":(isGuest?"Rejoin Call":"Resume Room");
-  joinBtn.classList.add('hidden');
-  resetBtn.disabled=false;
-  resetBtn.innerText=isGuest?"Refresh to Join Another Call":"Create New Room";
-  resetBtn.classList.remove('hidden');
-  document.getElementById('mainHint').innerText=isGuest?"Rejoin same PIN, or refresh for another call":"Resume same PIN, or create a fresh new room";
-  // Close old room/mic so Resume starts clean, but keep session/PIN
-  cleanupCall();
+  if(expired){clearSession();hidePin();session=null;isResume=false;
+    $('title').innerText='Voice Call';createBtn.innerText='Create Room';createBtn.disabled=false;createBtn.classList.remove('hidden');
+    joinBtn.innerText='Join Call';joinBtn.disabled=false;joinBtn.classList.remove('hidden');
+    resetBtn.classList.add('hidden');$('mainHint').innerText='Caller: Create Room | Receiver: Join Call';
+  }else{
+    showPin();
+    createBtn.innerText=isGuest?'Rejoin Call':'Resume Room';createBtn.disabled=false;createBtn.classList.remove('hidden');
+    joinBtn.classList.add('hidden');
+    resetBtn.innerText=isGuest?'Refresh to Join Another Call':'Create New Room';resetBtn.disabled=false;resetBtn.classList.remove('hidden');
+  }
+  try{room&&room.leave()}catch(e){}room=null;
+  try{localStream&&localStream.getTracks().forEach(t=>t.stop())}catch(e){}localStream=null;
+  activePeers.clear();streamSentTo.clear();allowedPeerId=null;
+  // Resume/Rejoin now works because callStarted=false and session is kept
+  createBtn.onclick=()=>{if(session)start(isGuest);else start(false);};
 }
 
-async function start(asGuest,enteredCode){
-  if(callStarted)return;
-  callStarted=true;remoteEnded=false;endedMode=false;warmRelays();
-  const micPromise=navigator.mediaDevices.getUserMedia({
-    audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000},latency:{ideal:0}},
-    video:false
-  });
-
+async function start(asGuest,code){
+  if(callStarted)return;callStarted=true;remoteEnded=false;
+  const micPromise=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000}},video:false});
   if(!isResume){
-    isGuest=asGuest;pin=isGuest?enteredCode:generatePin();
-    if(!/^\d{7}$/.test(pin||'')){callStarted=false;micPromise.then(s=>s.getTracks().forEach(t=>t.stop())).catch(()=>{});return;}
-    roomId=await pinToRoomId(pin);
+    isGuest=asGuest;
+    pin=isGuest?code:String(1000000+(crypto.getRandomValues(new Uint32Array(1))[0]%9000000));
+    if(!/^\d{7}$/.test(pin)){callStarted=false;micPromise.then(s=>s.getTracks().forEach(t=>t.stop())).catch(()=>{});return;}
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sj233544-voice-call-'+pin));
+    roomId=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,36);
     expiry=Date.now()+VALID_MS;pinExpired=false;
-    session={pin,roomId,exp:expiry,role:isGuest?'guest':'host',lockedDeviceId:null,used:false};
-    saveSession(session);isResume=true;
-  }else if(Date.now()>expiry&&!everConnected){
-    clearSession();location.replace(location.pathname+'?fresh='+Date.now());return;
+    session={pin,roomId,exp:expiry,role:isGuest?'guest':'host',lockedDeviceId:null,used:false};saveSession();isResume=true;
   }
-
-  showPin(pin);
-  createBtn.disabled=true;joinBtn.disabled=true;
-  createBtn.innerText=isGuest?"Joining...":"Waiting...";
+  showPin();
+  createBtn.disabled=true;createBtn.innerText=isGuest?'Joining...':'Waiting...';
   joinBtn.classList.add('hidden');
-  resetBtn.disabled=false;
-  resetBtn.innerText=isGuest?"Refresh to Join Another Call":"Create New Room";
-  resetBtn.classList.remove('hidden');
-  statusEl.innerText="Connecting...";
-
+  resetBtn.innerText=isGuest?'Refresh to Join Another Call':'Create New Room';resetBtn.disabled=false;resetBtn.classList.remove('hidden');
+  statusEl.innerText='Connecting...';
   try{room=joinRoom({appId:APP_ID,relayUrls:RELAYS,rtcConfig:RTC_CONFIG},roomId);}
-  catch(e){try{room=joinRoom({appId:APP_ID,relayUrls:RELAYS},roomId);}catch(err){room=joinRoom({appId:APP_ID},roomId);}}
-
-  const identityAction=room.makeAction('identity');
-  const rejectAction=room.makeAction('reject');
-  const muteAction=room.makeAction('muteState');
-  const pingAction=room.makeAction('ping');
-  const byeAction=room.makeAction('bye');
-  sendIdentity=identityAction[0];sendReject=rejectAction[0];sendMute=muteAction[0];sendPing=pingAction[0];sendBye=byeAction[0];
+  catch(e){room=joinRoom({appId:APP_ID,relayUrls:RELAYS},roomId);}
+  const idA=room.makeAction('identity'),rejA=room.makeAction('reject'),muteA=room.makeAction('muteState'),pingA=room.makeAction('ping'),byeA=room.makeAction('bye');
+  sendIdentity=idA[0];sendReject=rejA[0];sendMute=muteA[0];sendPing=pingA[0];sendBye=byeA[0];
   lockedDeviceId=session.lockedDeviceId||null;
-
-  muteAction[1]((data,peerId)=>{
-    if(allowedPeerId&&peerId!==allowedPeerId)return;
-    lastPeerSeen=Date.now();
-    document.getElementById('remoteMute').classList.toggle('hidden',!(data&&data.muted));
-  });
-  pingAction[1]((data,peerId)=>{
-    if(allowedPeerId&&peerId!==allowedPeerId)return;
-    lastPeerSeen=Date.now();
-    if(data&&typeof data.muted==='boolean')document.getElementById('remoteMute').classList.toggle('hidden',!data.muted);
-    if(isCallActive&&statusEl.innerText.includes('weak'))statusEl.innerText="✅ Connected";
-  });
-  byeAction[1]((data,peerId)=>{
-    if(allowedPeerId&&peerId!==allowedPeerId)return;
-    showEnded("📞 Call ended by other person.");
-  });
-
-  rejectAction[1](()=>{
-    clearSession();hidePin();
-    showEnded("⚠️ This PIN is already in use. Refresh and enter a new PIN.");
-    createBtn.innerText="Refresh to Join Another Call";
-  });
-
-  identityAction[1]((data,peerId)=>{
-    if(!data||!data.deviceId||remoteEnded)return;
-    activePeers.add(peerId);lastPeerSeen=Date.now();
-    const callBusy=isCallActive&&allowedPeerId&&allowedPeerId!==peerId&&activePeers.has(allowedPeerId);
-    if(lockedDeviceId&&lockedDeviceId!==data.deviceId&&callBusy){sendReject({reason:'used'},peerId);return;}
-    if(lockedDeviceId!==data.deviceId){
-      lockedDeviceId=data.deviceId;session.lockedDeviceId=lockedDeviceId;session.used=true;saveSession(session);
-    }
-    if(!allowedPeerId)allowedPeerId=peerId;
-    if(typeof data.muted==='boolean')document.getElementById('remoteMute').classList.toggle('hidden',!data.muted);
-    sendStreamFast(peerId);broadcastMute(peerId);
-  });
-
-  room.onPeerJoin(peerId=>{
-    if(remoteEnded)return;
-    activePeers.add(peerId);lastPeerSeen=Date.now();
-    clearTimeout(reconnectReloadTimer);
-    if(!allowedPeerId)allowedPeerId=peerId;
-    sendStreamFast(peerId);startIdentityRetry(peerId);broadcastMute(peerId);
-    if(everConnected&&!isCallActive)statusEl.innerText="🔄 Reconnecting...";
-  });
-
-  room.onPeerStream((stream,peerId)=>{
-    if(remoteEnded)return;
-    if(allowedPeerId&&allowedPeerId!==peerId&&isCallActive)return;
-    const wasReconnect=everConnected&&!isCallActive;
-    allowedPeerId=peerId;hasConnected=true;everConnected=true;lastPeerSeen=Date.now();
-    session.used=true;saveSession(session);
-    try{localStorage.setItem(AUTO_KEY,'1');}catch(e){}
-    clearInterval(identityTimer);clearTimeout(reconnectReloadTimer);hidePin();resetBtn.classList.add('hidden');
-    remoteAudio.srcObject=stream;remoteAudio.muted=isListenMuted;remoteAudio.volume=isListenMuted?0:0.95;
-    isCallActive=true;
-    applyLowLatency();remoteAudio.play().catch(()=>{});
-    document.getElementById('startScreen').classList.add('hidden');
-    document.getElementById('callScreen').classList.remove('hidden');
-    statusEl.innerText=wasReconnect?"✅ Reconnected":"✅ Connected";
-    connectAlert();broadcastMute(peerId);
-    startProximitySensors();checkQuality();startHeartbeat();
-    clearInterval(qualityInt);qualityInt=setInterval(checkQuality,2000);
-    setTimeout(applyLowLatency,300);setTimeout(applyLowLatency,1000);
-    if(!timerInt){timerInt=setInterval(()=>{seconds++;document.getElementById('timer').innerText=String(Math.floor(seconds/60)).padStart(2,'0')+":"+String(seconds%60).padStart(2,'0');},1000);}
-  });
-
-  room.onPeerLeave(peerId=>{
-    activePeers.delete(peerId);streamSentTo.delete(peerId);
-    if(remoteEnded||peerId!==allowedPeerId)return;
-    allowedPeerId=null;isCallActive=false;hasConnected=false;stopProximitySensors();
+  muteA[1]((d,id)=>{if(!allowedPeerId||id===allowedPeerId){lastPeerSeen=Date.now();$('remoteMute').classList.toggle('hidden',!(d&&d.muted));}});
+  pingA[1]((d,id)=>{if(!allowedPeerId||id===allowedPeerId){lastPeerSeen=Date.now();if(d&&typeof d.muted==='boolean')$('remoteMute').classList.toggle('hidden',!d.muted);}});
+  byeA[1]((d,id)=>{if(!allowedPeerId||id===allowedPeerId)endedScreen('📞 Call ended by other person.');});
+  rejA[1](()=>{clearSession();session=null;isResume=false;endedScreen('⚠️ PIN already in use. Refresh and enter new PIN.');});
+  idA[1]((d,id)=>{if(!d||!d.deviceId||remoteEnded)return;activePeers.add(id);lastPeerSeen=Date.now();
+    if(isCallActive&&allowedPeerId&&allowedPeerId!==id&&lockedDeviceId&&lockedDeviceId!==d.deviceId){sendReject({reason:'used'},id);return;}
+    if(lockedDeviceId!==d.deviceId){lockedDeviceId=d.deviceId;session.lockedDeviceId=lockedDeviceId;session.used=true;saveSession();}
+    if(!allowedPeerId)allowedPeerId=id;
+    if(typeof d.muted==='boolean')$('remoteMute').classList.toggle('hidden',!d.muted);
+    sendStreamFast(id);try{sendMute({muted:isMuted},id)}catch(e){}});
+  room.onPeerJoin(id=>{if(remoteEnded)return;activePeers.add(id);lastPeerSeen=Date.now();if(!allowedPeerId)allowedPeerId=id;
+    sendStreamFast(id);
+    const send=()=>{try{sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host',muted:isMuted},id)}catch(e){}};
+    send();clearInterval(identityTimer);identityTimer=setInterval(()=>{if(isCallActive)clearInterval(identityTimer);else send();},200);
+    setTimeout(()=>clearInterval(identityTimer),30000);
+    if(everConnected&&!isCallActive)statusEl.innerText='🔄 Reconnecting...';});
+  room.onPeerStream((stream,id)=>{if(remoteEnded||(allowedPeerId&&allowedPeerId!==id&&isCallActive))return;
+    const reconnect=everConnected&&!isCallActive;
+    allowedPeerId=id;hasConnected=true;everConnected=true;lastPeerSeen=Date.now();
+    session.used=true;saveSession();clearInterval(identityTimer);hidePin();resetBtn.classList.add('hidden');
+    remoteAudio.srcObject=stream;remoteAudio.muted=isListenMuted;remoteAudio.volume=isListenMuted?0:.95;
+    isCallActive=true;applyLowLatency();remoteAudio.play().catch(()=>{});
+    $('startScreen').classList.add('hidden');$('callScreen').classList.remove('hidden');
+    statusEl.innerText=reconnect?'✅ Reconnected':'✅ Connected';connectAlert();
+    try{sendMute({muted:isMuted},id)}catch(e){}
+    startSensors();checkQuality();clearInterval(qualityInt);qualityInt=setInterval(checkQuality,2000);
+    clearInterval(heartbeatInt);heartbeatInt=setInterval(()=>{try{allowedPeerId&&sendPing({muted:isMuted},allowedPeerId)}catch(e){}
+      if(isCallActive&&Date.now()-lastPeerSeen>12000)statusEl.innerText='🔄 Connection weak, reconnecting...';},3000);
+    try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wakeLock=w)}catch(e){}
+    if(!timerInt)timerInt=setInterval(()=>{seconds++;$('timer').innerText=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');},1000);});
+  room.onPeerLeave(id=>{activePeers.delete(id);streamSentTo.delete(id);
+    if(remoteEnded||id!==allowedPeerId)return;
+    allowedPeerId=null;isCallActive=false;hasConnected=false;stopSensors();
     clearInterval(qualityInt);clearInterval(heartbeatInt);
-    document.getElementById('quality').classList.add('hidden');
-    document.getElementById('remoteMute').classList.add('hidden');
-    if(pinExpired||Date.now()>expiry){
-      pinExpired=true;
-      showEnded("⚠️ Call ended. PIN already expired, create new room / join with new PIN.");
-      return;
-    }
-    statusEl.innerText="🔄 Disconnected. Auto-reconnecting with same PIN...";
-    showPin(pin);
-    document.getElementById('callScreen').classList.add('hidden');
-    document.getElementById('startScreen').classList.remove('hidden');
-    createBtn.disabled=true;createBtn.innerText="Reconnecting...";
-    resetBtn.disabled=false;resetBtn.classList.remove('hidden');
-    clearInterval(identityTimer);
-    identityTimer=setInterval(()=>{
-      activePeers.forEach(id=>{try{sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host',muted:isMuted},id);}catch(e){}});
-    },500);
-    clearTimeout(reconnectReloadTimer);
-    reconnectReloadTimer=setTimeout(()=>{
-      if(!isCallActive&&everConnected&&!remoteEnded&&Date.now()<expiry){
-        try{localStorage.setItem(AUTO_KEY,'1');}catch(e){}
-        location.replace(location.pathname+'?fresh='+Date.now());
-      }
-    },25000);
-  });
-
+    $('quality').classList.add('hidden');$('remoteMute').classList.add('hidden');
+    if(pinExpired||Date.now()>expiry){pinExpired=true;endedScreen('⚠️ Call ended. PIN expired, start fresh.');return;}
+    statusEl.innerText='🔄 Disconnected. Auto-reconnecting with same PIN...';showPin();
+    $('callScreen').classList.add('hidden');$('startScreen').classList.remove('hidden');
+    createBtn.disabled=true;createBtn.innerText='Reconnecting...';
+    resetBtn.disabled=false;resetBtn.classList.remove('hidden');});
   try{localStream=await micPromise;}
-  catch(e){
-    statusEl.innerText="❌ Mic blocked / tap Resume to allow mic. Chrome Settings > Site settings > Microphone > Allow";
-    callStarted=false;endedMode=true;
-    createBtn.disabled=false;createBtn.innerText=isGuest?"Rejoin Call":"Resume Room";
+  catch(e){statusEl.innerText='❌ Mic blocked. Allow microphone and tap Resume/Rejoin.';
+    callStarted=false;createBtn.disabled=false;createBtn.innerText=isGuest?'Rejoin Call':'Resume Room';
     resetBtn.disabled=false;resetBtn.classList.remove('hidden');
-    joinBtn.disabled=false;
-    try{room.leave();}catch(err){}
-    room=null;
-    return;
-  }
+    try{room.leave()}catch(err){}room=null;return;}
   if(isMuted)localStream.getAudioTracks()[0].enabled=false;
-  keepScreenOn();
-  activePeers.forEach(peerId=>{sendStreamFast(peerId);broadcastMute(peerId);});
-
-  if(!isGuest)setTimeout(()=>{if(!hasConnected&&!remoteEnded)statusEl.innerText="✅ Room ready. Tell receiver the 7-digit PIN. Waiting...";},2000);
-  if(isGuest)setTimeout(()=>{
-    if(!hasConnected&&!remoteEnded){
-      statusEl.innerText="❌ Not connected. Check 7-digit PIN, or caller is not waiting. Tap Refresh to Join Another Call.";
-      resetBtn.disabled=false;resetBtn.classList.remove('hidden');
-      if(!everConnected)clearSession();
-    }
-  },15000);
-}
-
-function toggleMute(){
-  isMuted=!isMuted;
-  if(localStream)localStream.getAudioTracks()[0].enabled=!isMuted;
-  const b=document.getElementById('muteBtn');
-  b.innerText=isMuted?"🔇":"🎤";b.classList.toggle('muted',isMuted);
-  document.getElementById('muteLabel').innerText=isMuted?"Unmute":"Mute";
-  statusEl.innerText=isMuted?"🔇 You muted your mic":"🎤 Your mic is on";
-  broadcastMute(allowedPeerId);
+  activePeers.forEach(id=>sendStreamFast(id));
+  if(!isGuest)setTimeout(()=>{if(!hasConnected&&!remoteEnded)statusEl.innerText='✅ Room ready. Tell receiver the 7-digit PIN. Waiting...';},2000);
+  if(isGuest)setTimeout(()=>{if(!hasConnected&&!remoteEnded){statusEl.innerText='❌ Not connected. Check PIN or caller not waiting. Tap Refresh.';
+    resetBtn.disabled=false;resetBtn.classList.remove('hidden');}},15000);
 }
 async function endCall(){
-  const now=Date.now(),b=document.getElementById('endBtn');
-  if(now>endConfirmUntil){
-    endConfirmUntil=now+3000;
-    b.classList.add('confirm');b.innerText="End?";
-    document.getElementById('endLabel').innerText="Tap Again";
-    statusEl.innerText="Tap End again to confirm";
-    setTimeout(()=>{
-      if(Date.now()>endConfirmUntil){
-        b.classList.remove('confirm');b.innerText="📞";
-        document.getElementById('endLabel').innerText="End Call";
-        if(isCallActive)statusEl.innerText="✅ Connected";
-      }
-    },3100);
-    return;
-  }
-  try{localStorage.removeItem(AUTO_KEY);}catch(e){}
-  try{if(sendBye)sendBye({ended:true},allowedPeerId);}catch(e){}
+  const now=Date.now(),b=$('endBtn');
+  if(now>endConfirmUntil){endConfirmUntil=now+3000;b.classList.add('confirm');b.innerText='End?';$('endLabel').innerText='Tap Again';
+    statusEl.innerText='Tap End again to confirm';
+    setTimeout(()=>{if(Date.now()>endConfirmUntil){b.classList.remove('confirm');b.innerText='📞';$('endLabel').innerText='End Call';if(isCallActive)statusEl.innerText='✅ Connected';}},3100);return;}
+  try{sendBye&&sendBye({ended:true},allowedPeerId)}catch(e){}
   await new Promise(r=>setTimeout(r,350));
-  stopProximitySensors();
   clearInterval(countdownInt);
-  if(wakeLock)await wakeLock.release();
-  const expired=pinExpired||Date.now()>expiry;
-  if(expired)clearSession();
-  // Show ended screen with working buttons, do not reload stuck
-  showEnded("📞 Call ended.");
-  if(expired)clearSession();
-}
-
-if(session&&localStorage.getItem(AUTO_KEY)==='1'){
-  statusEl.innerText="🔄 Reconnecting automatically...";
-  setTimeout(()=>start(isGuest),600);
+  try{wakeLock&&await wakeLock.release()}catch(e){}
+  endedScreen('📞 Call ended.');
 }
 </script>
 </body>
