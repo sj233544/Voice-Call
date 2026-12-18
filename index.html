@@ -33,10 +33,6 @@
   .muted{background:#d6d6d8;color:#111}
   #linkBox{display:none;background:#141416;padding:16px;border-radius:14px;width:100%;max-width:450px;text-align:center;border:1px solid #242426}
   #link{word-break:break-all;color:#9db8c4;font-size:14px;margin:10px 0}
-  #pinBox{display:none;background:#141416;padding:14px 20px;border-radius:14px;text-align:center;border:1px solid #3a2e34;margin-top:12px}
-  #pinBox .pin-label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#8e8e93}
-  #pinValue{font-size:36px;font-weight:700;letter-spacing:10px;color:#cfa3b3;margin-top:4px;padding-left:10px}
-  #pinBox .pin-note{font-size:11px;color:#8e8e93;margin-top:4px}
   .hidden{display:none!important}
   .fancy-box{margin:0 auto 8px;padding:20px 26px 16px;max-width:92vw;text-align:center;border-radius:24px;background:#121214;border:1px solid #3a2e34}
   .glow-text{font-family:"Segoe Script","Brush Script MT",cursive;font-size:44px;line-height:1.2;font-weight:400;color:#cfa3b3}
@@ -50,14 +46,13 @@
   <div class="wave-icon"><svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg></div>
   <h2 id="title">Voice Call</h2>
   <p id="status">Create a room or join from a link</p>
-  <p style="font-size:12px;">🔒 Link + PIN valid 40 minutes. Use Incognito in Chrome.</p>
+  <p style="font-size:12px;">🔒 One-time link, valid 30 minutes. Use Incognito in Chrome.</p>
   <p id="timer"></p>
-  <div id="pinBox"><div class="pin-label">Your PIN</div><div id="pinValue">----</div><div class="pin-note">Valid 40 minutes. It will hide when connected.</div></div>
 </div>
 <div id="linkBox">
-  <p>⚠️ Invite link - valid 40 minutes:</p><div id="link"></div>
+  <p>⚠️ One-time invite link - valid 30 minutes:</p><div id="link"></div>
   <button class="btn" onclick="copyLink()">Copy Link</button>
-  <p style="font-size:11px;">Send link to other person. Tell PIN separately, do NOT send PIN with link.</p>
+  <p style="font-size:11px;">Send this link only to the receiver. Anyone with this link can join first.</p>
 </div>
 <div>
   <div id="startScreen" style="text-align:center">
@@ -77,32 +72,34 @@
 
 <script type="module">
 import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
-const VALID_MS=40*60*1000, SESSION_KEY='vc_session_v1', DEVICE_KEY='vc_device_v1';
+const VALID_MS=30*60*1000, SESSION_KEY='vc_session_v2_nopin', DEVICE_KEY='vc_device_v1';
+const APP_ID='sj233544-voice-call-v2';
 const RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.nostr.band','wss://nostr.mom','wss://relay.snort.social'];
+// Clear old PIN version session
+try{localStorage.removeItem('vc_session_v1');}catch(e){}
 
 function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();localStorage.setItem(DEVICE_KEY,id);}return id;}
 const myDeviceId=getDeviceId();
 function loadSession(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(!s||Date.now()>s.exp){localStorage.removeItem(SESSION_KEY);return null;}return s;}catch(e){return null;}}
 function saveSession(s){try{localStorage.setItem(SESSION_KEY,JSON.stringify(s));}catch(e){}}
 function clearSession(){try{localStorage.removeItem(SESSION_KEY);}catch(e){}}
+function randomRoomId(){
+  const a=new Uint8Array(18); crypto.getRandomValues(a);
+  return Array.from(a).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
 let session=loadSession();
-
-async function pinToAppId(code){const d=new TextEncoder().encode("my-call-secret-"+code);const h=await crypto.subtle.digest("SHA-256",d);return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,32);}
-function showPin(p){document.getElementById('pinValue').innerText=p;document.getElementById('pinBox').style.display='block';}
-function hidePin(){document.getElementById('pinBox').style.display='none';document.getElementById('pinValue').innerText='----';}
 
 const statusEl=document.getElementById('status'), btn=document.getElementById('mainBtn');
 const createNewBtn=document.getElementById('createNewBtn'), refreshBtn=document.getElementById('refreshBtn');
 const blackScreen=document.getElementById('blackScreen'), remoteAudio=document.getElementById('remoteAudio');
 const hash=new URLSearchParams(location.hash.substring(1));
 let roomId=hash.get('room'), expiry=parseInt(hash.get('exp')||'0');
-let isGuest=!!roomId, linkExpired=false, isResume=false, enteredPin="";
+let isGuest=!!roomId, linkExpired=false, isResume=false;
 
 if(session && roomId && roomId!==session.roomId){
   clearSession(); session=null; isResume=false; isGuest=true;
 }else if(session && (!roomId || roomId===session.roomId)){
-  isResume=true; roomId=session.roomId; expiry=session.exp;
-  isGuest=(session.role==='guest'); enteredPin=session.pin;
+  isResume=true; roomId=session.roomId; expiry=session.exp; isGuest=(session.role==='guest');
 }
 if(roomId) history.replaceState(null,'',location.pathname);
 
@@ -113,18 +110,18 @@ function showRefreshIfGuest(){if(isGuest&&!isCallActive)refreshBtn.classList.rem
 if(expiry && Date.now()>expiry){
   linkExpired=true; clearSession(); session=null;
   document.getElementById('title').innerText="Link Expired";
-  statusEl.innerText="❌ This link + PIN expired after 40 minutes. Ask for a new link, or refresh to join another call.";
+  statusEl.innerText="❌ This one-time link expired after 30 minutes. Ask for a new link, or refresh to join another call.";
   btn.innerText="Link Expired"; btn.disabled=true; refreshBtn.classList.remove('hidden');
 }else if(isResume){
   document.getElementById('title').innerText=isGuest?"Rejoin Voice Call":"Resume Your Room";
   const mins=Math.max(1,Math.ceil((expiry-Date.now())/60000));
   statusEl.innerText=isGuest?"↩️ Previous call found. Valid for "+mins+" more minute(s). Rejoin same call, or refresh to join another call.":"↩️ Same room found. Valid for "+mins+" more minute(s).";
   btn.innerText=isGuest?"Rejoin Call":"Resume Room";
-  document.getElementById('mainHint').innerText=isGuest?"Same link + same PIN, or refresh for a new link":"Resume same room, or create a fresh new room";
-  showPin(session.pin); showCreateNewIfHost(); showRefreshIfGuest();
+  document.getElementById('mainHint').innerText=isGuest?"Same link, or refresh for a new link":"Resume same room, or create a fresh new room";
+  showCreateNewIfHost(); showRefreshIfGuest();
 }else if(isGuest){
   document.getElementById('title').innerText="Incoming Voice Call";
-  statusEl.innerText="Tap Join Call and enter the 4-digit PIN";
+  statusEl.innerText="Tap Join Call to connect";
   btn.innerText="Join Call"; showRefreshIfGuest();
 }
 
@@ -137,7 +134,7 @@ const activePeers=new Set();
 
 btn.onclick=start;
 function resetAndReload(){
-  clearInterval(identityTimer); clearSession(); hidePin();
+  clearInterval(identityTimer); clearSession();
   try{if(room)room.leave();}catch(e){}
   try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
   location.replace(location.pathname);
@@ -149,12 +146,14 @@ document.getElementById('endBtn').onclick=endCall;
 document.getElementById('listenBtn').onclick=toggleListen;
 document.getElementById('dimBtn').onclick=()=>{manualDim=true;blackScreen.style.display='flex';};
 blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
-window.copyLink=()=>{navigator.clipboard.writeText(document.getElementById('link').innerText);statusEl.innerText="✅ Invite link copied! Tell PIN separately.";};
+window.copyLink=()=>{navigator.clipboard.writeText(document.getElementById('link').innerText);statusEl.innerText="✅ One-time link copied! Send only to receiver.";};
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function privacyOn(){document.body.classList.add('blurred');}
 function privacyOff(){document.body.classList.remove('blurred');}
 document.addEventListener('visibilitychange',async()=>{if(document.hidden)privacyOn();else{privacyOff();if(localStream)await keepScreenOn();}});
 window.addEventListener('blur',privacyOn); window.addEventListener('focus',privacyOff); window.addEventListener('pagehide',privacyOn);
+window.addEventListener('online',()=>{if(isCallActive)statusEl.innerText="✅ Back online";});
+window.addEventListener('offline',()=>{if(isCallActive)statusEl.innerText="⚠️ Internet disconnected, waiting to reconnect...";});
 
 async function limitAudioBandwidth(){
   try{if(!room||!room.getPeers)return;const peers=room.getPeers();
@@ -189,26 +188,9 @@ function stopProximitySensors(){try{if(proximitySensor)proximitySensor.stop();}c
 async function start(){
   if(linkExpired)return;
   showCreateNewIfHost(); showRefreshIfGuest();
-  if(isResume&&session){enteredPin=session.pin;}
-  else{
-    let code="";
-    while(!/^\d{4}$/.test(code)){
-      code=prompt("Enter 4-digit PIN (same PIN for both users):");
-      if(code===null){statusEl.innerText="❌ PIN cancelled. Tap again.";showCreateNewIfHost();showRefreshIfGuest();return;}
-      code=code.trim();
-      if(!/^\d{4}$/.test(code))alert("PIN must be exactly 4 digits. Example: 8473");
-    }
-    enteredPin=code;
-  }
-  showPin(enteredPin); showCreateNewIfHost(); showRefreshIfGuest();
   btn.disabled=true; statusEl.innerText="Connecting...";
-
-  let privateId;
   try{
-    [privateId,localStream]=await Promise.all([
-      pinToAppId(enteredPin),
-      navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false})
-    ]);
+    localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
   }catch(e){
     statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
     btn.disabled=false; showCreateNewIfHost(); showRefreshIfGuest(); return;
@@ -216,13 +198,13 @@ async function start(){
   keepScreenOn();
 
   if(!isGuest&&!isResume){
-    roomId=Math.random().toString(36).substring(2,12)+Math.random().toString(36).substring(2,6);
+    roomId=randomRoomId();
     expiry=Date.now()+VALID_MS;
-    session={roomId,pin:enteredPin,exp:expiry,role:'host',lockedDeviceId:null};
+    session={roomId,exp:expiry,role:'host',lockedDeviceId:null,used:false};
     saveSession(session); isResume=true;
   }else if(isGuest&&!isResume){
     if(!expiry)expiry=Date.now()+VALID_MS;
-    session={roomId,pin:enteredPin,exp:expiry,role:'guest',lockedDeviceId:null};
+    session={roomId,exp:expiry,role:'guest',lockedDeviceId:null,used:false};
     saveSession(session); isResume=true;
   }
   lockedDeviceId=session.lockedDeviceId||null;
@@ -236,50 +218,49 @@ async function start(){
 
   setTimeout(()=>{
     if(Date.now()>=expiry){
-      statusEl.innerText="❌ 40 minutes completed. Link + PIN expired.";
-      clearSession(); hidePin(); clearInterval(identityTimer);
+      statusEl.innerText="❌ 30 minutes completed. Link expired.";
+      clearSession(); clearInterval(identityTimer);
       if(room)room.leave(); if(localStream)localStream.getTracks().forEach(t=>t.stop());
       setTimeout(()=>location.replace(location.pathname),2000);
     }
   },Math.max(1000,expiry-Date.now()));
 
   statusEl.innerText="Connecting..."; showCreateNewIfHost(); showRefreshIfGuest();
-  try{room=joinRoom({appId:privateId,relayUrls:RELAYS},roomId);}
-  catch(e){room=joinRoom({appId:privateId},roomId);}
+  try{room=joinRoom({appId:APP_ID,relayUrls:RELAYS},roomId);}
+  catch(e){room=joinRoom({appId:APP_ID},roomId);}
 
   const identityAction=room.makeAction('identity');
   const rejectAction=room.makeAction('reject');
   sendIdentity=identityAction[0]; sendReject=rejectAction[0];
 
   rejectAction[1](()=>{
-    // Do not permanently kill receiver. Allow retry / refresh / new link.
-    statusEl.innerText="⚠️ Room was busy. Wait 3 seconds, then tap Refresh to Join Another Call and open link again.";
+    statusEl.innerText="⚠️ This one-time link is already in use. Tap Refresh to Join Another Call and open a new link.";
     clearInterval(identityTimer);
     try{if(room)room.leave();}catch(e){}
     try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
-    clearSession(); hidePin();
-    btn.disabled=true; btn.innerText="Please Refresh";
+    clearSession();
+    btn.disabled=true; btn.innerText="Link Already Used";
     refreshBtn.classList.remove('hidden');
   });
 
   identityAction[1]((data,peerId)=>{
     if(!data||!data.deviceId)return;
     activePeers.add(peerId);
-
-    // FIX: Reject only if a different device tries while call is ACTIVE.
-    // If previous call cancelled/failed/disconnected, accept and re-lock.
-    const callBusy = isCallActive && allowedPeerId && allowedPeerId!==peerId && activePeers.has(allowedPeerId);
-    if(lockedDeviceId && lockedDeviceId!==data.deviceId && callBusy){
-      sendReject({reason:'locked'},peerId); return;
+    const callBusy=isCallActive&&allowedPeerId&&allowedPeerId!==peerId&&activePeers.has(allowedPeerId);
+    // One-time lock: reject another device during active call.
+    // Allow same receiver to return after cancel/drop, even if device ID changed.
+    if(lockedDeviceId&&lockedDeviceId!==data.deviceId&&callBusy){
+      sendReject({reason:'used'},peerId); return;
     }
     if(lockedDeviceId!==data.deviceId){
       lockedDeviceId=data.deviceId;
       session.lockedDeviceId=lockedDeviceId;
+      session.used=true;
       saveSession(session);
     }
-    if(allowedPeerId===peerId && hasConnected) return;
+    if(allowedPeerId===peerId&&hasConnected)return;
     allowedPeerId=peerId; hasConnected=true;
-    statusEl.innerText="Person verified, connecting voice...";
+    statusEl.innerText="Connecting voice...";
     showCreateNewIfHost(); showRefreshIfGuest();
     document.getElementById('linkBox').style.display='none';
     try{room.addStream(localStream,peerId);}catch(e){}
@@ -298,7 +279,8 @@ async function start(){
   room.onPeerStream((stream,peerId)=>{
     if(allowedPeerId&&allowedPeerId!==peerId)return;
     allowedPeerId=peerId; hasConnected=true; everConnected=true;
-    clearInterval(identityTimer); hidePin();
+    session.used=true; saveSession(session);
+    clearInterval(identityTimer);
     createNewBtn.classList.add('hidden'); refreshBtn.classList.add('hidden');
     remoteAudio.srcObject=stream; remoteAudio.play().catch(()=>{}); preferEarpiece();
     document.getElementById('startScreen').classList.add('hidden');
@@ -314,8 +296,7 @@ async function start(){
     if(peerId!==allowedPeerId)return;
     allowedPeerId=null; isCallActive=false; hasConnected=false; stopProximitySensors();
     clearInterval(identityTimer);
-    statusEl.innerText=isGuest?"⚠️ Call ended / disconnected. Rejoin same call, or refresh to join another call.":"⚠️ Call ended / disconnected. Same link + PIN still valid. Waiting for receiver to rejoin...";
-    showPin(enteredPin);
+    statusEl.innerText=isGuest?"⚠️ Call ended / disconnected. Rejoin same call within 30 minutes, or refresh to join another call.":"⚠️ Call ended / disconnected. Same link still valid for receiver within 30 minutes. Waiting...";
     document.getElementById('callScreen').classList.add('hidden');
     document.getElementById('startScreen').classList.remove('hidden');
     btn.disabled=true; btn.innerText="Waiting for rejoin...";
@@ -323,12 +304,11 @@ async function start(){
     else showRefreshIfGuest();
   });
 
-  if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready for 40 minutes. Waiting... Other person must enter same PIN.";},2500);
+  if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready. One-time link valid 30 minutes. Waiting for receiver...";},2500);
   if(isGuest)setTimeout(()=>{
     if(!hasConnected){
-      statusEl.innerText="❌ Not connected. Check PIN, or tap Refresh to Join Another Call and open link again.";
-      // FIX: failed/wrong PIN attempt must not trap receiver in bad session
-      if(!everConnected) clearSession();
+      statusEl.innerText="❌ Not connected. Creator may not be waiting, or link expired/used. Tap Refresh to Join Another Call.";
+      if(!everConnected)clearSession();
       showRefreshIfGuest();
     }
   },12000);
