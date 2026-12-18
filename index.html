@@ -45,36 +45,24 @@
 </head>
 <body>
 <div id="blackScreen">📞 Call ongoing<br>Move away from ear / uncover sensor or tap to wake</div>
-
 <div>
   <div class="fancy-box"><h1 class="glow-text">Welcome to My App ❤️</h1></div>
-  <div class="wave-icon">
-    <svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg>
-  </div>
+  <div class="wave-icon"><svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg></div>
   <h2 id="title">Voice Call</h2>
   <p id="status">Create a room or join from a link</p>
   <p style="font-size:12px;">🔒 Link + PIN valid 40 minutes. Use Incognito in Chrome.</p>
   <p id="timer"></p>
-  <div id="pinBox">
-    <div class="pin-label">Your PIN</div>
-    <div id="pinValue">----</div>
-    <div class="pin-note">Valid 40 minutes. It will hide when connected.</div>
-  </div>
+  <div id="pinBox"><div class="pin-label">Your PIN</div><div id="pinValue">----</div><div class="pin-note">Valid 40 minutes. It will hide when connected.</div></div>
 </div>
-
 <div id="linkBox">
-  <p>⚠️ Invite link - valid 40 minutes:</p>
-  <div id="link"></div>
+  <p>⚠️ Invite link - valid 40 minutes:</p><div id="link"></div>
   <button class="btn" onclick="copyLink()">Copy Link</button>
   <p style="font-size:11px;">Send link to other person. Tell PIN separately, do NOT send PIN with link.</p>
 </div>
-
 <div>
   <div id="startScreen" style="text-align:center">
-    <button class="btn" id="mainBtn">Create Room</button>
-    <br>
-    <button class="btn btn-secondary hidden" id="createNewBtn">Create New Room</button>
-    <br>
+    <button class="btn" id="mainBtn">Create Room</button><br>
+    <button class="btn btn-secondary hidden" id="createNewBtn">Create New Room</button><br>
     <button class="btn btn-secondary hidden" id="refreshBtn">Refresh to Join Another Call</button>
     <p style="font-size:11px;" id="mainHint">Tap to start / join call</p>
   </div>
@@ -85,120 +73,77 @@
     <div class="btn-wrap"><button class="round" id="dimBtn">🌙</button><span class="btn-label">Screen Off</span></div>
   </div>
 </div>
-
 <audio id="remoteAudio" autoplay playsinline></audio>
 
 <script type="module">
 import { joinRoom } from 'https://esm.run/trystero@0.21.5/nostr';
+const VALID_MS=40*60*1000, SESSION_KEY='vc_session_v1', DEVICE_KEY='vc_device_v1';
+const RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.nostr.band','wss://nostr.mom','wss://relay.snort.social'];
 
-const VALID_MS = 40*60*1000;
-const SESSION_KEY = 'vc_session_v1';
-const DEVICE_KEY = 'vc_device_v1';
-const RELAYS = ['wss://relay.damus.io','wss://nos.lol','wss://relay.nostr.band','wss://nostr.mom','wss://relay.snort.social'];
+function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();localStorage.setItem(DEVICE_KEY,id);}return id;}
+const myDeviceId=getDeviceId();
+function loadSession(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(!s||Date.now()>s.exp){localStorage.removeItem(SESSION_KEY);return null;}return s;}catch(e){return null;}}
+function saveSession(s){try{localStorage.setItem(SESSION_KEY,JSON.stringify(s));}catch(e){}}
+function clearSession(){try{localStorage.removeItem(SESSION_KEY);}catch(e){}}
+let session=loadSession();
 
-function getDeviceId(){
-  let id = localStorage.getItem(DEVICE_KEY);
-  if(!id){ id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now(); localStorage.setItem(DEVICE_KEY,id); }
-  return id;
-}
-const myDeviceId = getDeviceId();
-function loadSession(){
-  try{
-    const s = JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
-    if(!s || Date.now() > s.exp){ localStorage.removeItem(SESSION_KEY); return null; }
-    return s;
-  }catch(e){ return null; }
-}
-function saveSession(s){ try{ localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }catch(e){} }
-function clearSession(){ try{ localStorage.removeItem(SESSION_KEY); }catch(e){} }
-
-let session = loadSession();
-async function pinToAppId(code){
-  const data=new TextEncoder().encode("my-call-secret-"+code);
-  const hash=await crypto.subtle.digest("SHA-256",data);
-  return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,32);
-}
-function showPin(pin){document.getElementById('pinValue').innerText=pin;document.getElementById('pinBox').style.display='block';}
+async function pinToAppId(code){const d=new TextEncoder().encode("my-call-secret-"+code);const h=await crypto.subtle.digest("SHA-256",d);return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('').substring(0,32);}
+function showPin(p){document.getElementById('pinValue').innerText=p;document.getElementById('pinBox').style.display='block';}
 function hidePin(){document.getElementById('pinBox').style.display='none';document.getElementById('pinValue').innerText='----';}
 
-const statusEl=document.getElementById('status');
-const btn=document.getElementById('mainBtn');
-const createNewBtn=document.getElementById('createNewBtn');
-const refreshBtn=document.getElementById('refreshBtn');
-const blackScreen=document.getElementById('blackScreen');
-const remoteAudio=document.getElementById('remoteAudio');
+const statusEl=document.getElementById('status'), btn=document.getElementById('mainBtn');
+const createNewBtn=document.getElementById('createNewBtn'), refreshBtn=document.getElementById('refreshBtn');
+const blackScreen=document.getElementById('blackScreen'), remoteAudio=document.getElementById('remoteAudio');
 const hash=new URLSearchParams(location.hash.substring(1));
-let roomId=hash.get('room');
-let expiry=parseInt(hash.get('exp')||'0');
-let isGuest=!!roomId;
-let linkExpired=false;
-let isResume=false;
-let enteredPin="";
+let roomId=hash.get('room'), expiry=parseInt(hash.get('exp')||'0');
+let isGuest=!!roomId, linkExpired=false, isResume=false, enteredPin="";
 
-// FIX: New invite link opened = old session must not block it
 if(session && roomId && roomId!==session.roomId){
-  clearSession();
-  session=null;
-  isResume=false;
-  isGuest=true;
-  // expiry stays from new link
-}else if(session){
-  if(!roomId || roomId===session.roomId){
-    isResume=true;
-    roomId=session.roomId;
-    expiry=session.exp;
-    isGuest=(session.role==='guest');
-    enteredPin=session.pin;
-  }
+  clearSession(); session=null; isResume=false; isGuest=true;
+}else if(session && (!roomId || roomId===session.roomId)){
+  isResume=true; roomId=session.roomId; expiry=session.exp;
+  isGuest=(session.role==='guest'); enteredPin=session.pin;
 }
 if(roomId) history.replaceState(null,'',location.pathname);
 
 let isCallActive=false;
-function showCreateNewIfHost(){ if(!isGuest && !isCallActive) createNewBtn.classList.remove('hidden'); }
-function showRefreshIfGuest(){ if(isGuest && !isCallActive) refreshBtn.classList.remove('hidden'); }
+function showCreateNewIfHost(){if(!isGuest&&!isCallActive)createNewBtn.classList.remove('hidden');}
+function showRefreshIfGuest(){if(isGuest&&!isCallActive)refreshBtn.classList.remove('hidden');}
 
 if(expiry && Date.now()>expiry){
   linkExpired=true; clearSession(); session=null;
   document.getElementById('title').innerText="Link Expired";
   statusEl.innerText="❌ This link + PIN expired after 40 minutes. Ask for a new link, or refresh to join another call.";
-  btn.innerText="Link Expired"; btn.disabled=true;
-  refreshBtn.classList.remove('hidden');
+  btn.innerText="Link Expired"; btn.disabled=true; refreshBtn.classList.remove('hidden');
 }else if(isResume){
   document.getElementById('title').innerText=isGuest?"Rejoin Voice Call":"Resume Your Room";
   const mins=Math.max(1,Math.ceil((expiry-Date.now())/60000));
-  statusEl.innerText=isGuest
-    ? "↩️ Previous call found. Valid for "+mins+" more minute(s). Rejoin same call, or refresh to join another call."
-    : "↩️ Same room found. Valid for "+mins+" more minute(s).";
+  statusEl.innerText=isGuest?"↩️ Previous call found. Valid for "+mins+" more minute(s). Rejoin same call, or refresh to join another call.":"↩️ Same room found. Valid for "+mins+" more minute(s).";
   btn.innerText=isGuest?"Rejoin Call":"Resume Room";
   document.getElementById('mainHint').innerText=isGuest?"Same link + same PIN, or refresh for a new link":"Resume same room, or create a fresh new room";
-  showPin(session.pin);
-  showCreateNewIfHost();
-  showRefreshIfGuest();
+  showPin(session.pin); showCreateNewIfHost(); showRefreshIfGuest();
 }else if(isGuest){
   document.getElementById('title').innerText="Incoming Voice Call";
   statusEl.innerText="Tap Join Call and enter the 4-digit PIN";
-  btn.innerText="Join Call";
-  showRefreshIfGuest();
+  btn.innerText="Join Call"; showRefreshIfGuest();
 }
 
 let localStream,room,isMuted=false,isListenMuted=false,seconds=0,timerInt,wakeLock=null;
-let manualDim=false,allowedPeerId=null,hasConnected=false;
+let manualDim=false,allowedPeerId=null,hasConnected=false,everConnected=false;
 let proximitySensor=null,lightSensor=null,sensorsStarted=false;
-let lockedDeviceId = session ? (session.lockedDeviceId||null) : null;
-let sendIdentity, sendReject, identityTimer=null;
+let lockedDeviceId=session?(session.lockedDeviceId||null):null;
+let sendIdentity,sendReject,identityTimer=null;
+const activePeers=new Set();
 
 btn.onclick=start;
 function resetAndReload(){
-  clearInterval(identityTimer);
-  clearSession();
-  hidePin();
+  clearInterval(identityTimer); clearSession(); hidePin();
   try{if(room)room.leave();}catch(e){}
   try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
   location.replace(location.pathname);
 }
 createNewBtn.onclick=resetAndReload;
 refreshBtn.onclick=resetAndReload;
-
 document.getElementById('muteBtn').onclick=toggleMute;
 document.getElementById('endBtn').onclick=endCall;
 document.getElementById('listenBtn').onclick=toggleListen;
@@ -206,47 +151,28 @@ document.getElementById('dimBtn').onclick=()=>{manualDim=true;blackScreen.style.
 blackScreen.onclick=()=>{manualDim=false;blackScreen.style.display='none';};
 window.copyLink=()=>{navigator.clipboard.writeText(document.getElementById('link').innerText);statusEl.innerText="✅ Invite link copied! Tell PIN separately.";};
 document.addEventListener('contextmenu',e=>e.preventDefault());
-
 function privacyOn(){document.body.classList.add('blurred');}
 function privacyOff(){document.body.classList.remove('blurred');}
 document.addEventListener('visibilitychange',async()=>{if(document.hidden)privacyOn();else{privacyOff();if(localStream)await keepScreenOn();}});
-window.addEventListener('blur',privacyOn);
-window.addEventListener('focus',privacyOff);
-window.addEventListener('pagehide',privacyOn);
+window.addEventListener('blur',privacyOn); window.addEventListener('focus',privacyOff); window.addEventListener('pagehide',privacyOn);
 
 async function limitAudioBandwidth(){
-  try{
-    if(!room||!room.getPeers)return;
-    const peers=room.getPeers();
-    for(const peerId in peers){
-      const pc=peers[peerId]; if(!pc||!pc.getSenders)continue;
-      for(const sender of pc.getSenders()){
-        if(sender.track&&sender.track.kind==='audio'){
-          const params=sender.getParameters();
-          if(!params.encodings||!params.encodings.length)params.encodings=[{}];
-          params.encodings[0].maxBitrate=32000;
-          await sender.setParameters(params).catch(()=>{});
-        }
-      }
-    }
+  try{if(!room||!room.getPeers)return;const peers=room.getPeers();
+  for(const id in peers){const pc=peers[id];if(!pc||!pc.getSenders)continue;
+    for(const s of pc.getSenders()){if(s.track&&s.track.kind==='audio'){const p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=32000;await s.setParameters(p).catch(()=>{});}}}
   }catch(e){}
 }
 async function preferEarpiece(){
   remoteAudio.volume=0.85; remoteAudio.muted=isListenMuted;
-  try{
-    if(!remoteAudio.setSinkId||!navigator.mediaDevices.enumerateDevices)return;
-    const devices=await navigator.mediaDevices.enumerateDevices();
-    const outputs=devices.filter(d=>d.kind==='audiooutput');
-    const earpiece=outputs.find(d=>/earpiece|receiver|phone|handset/i.test(d.label)&&!/speaker|loud/i.test(d.label));
-    if(earpiece){ await remoteAudio.setSinkId(earpiece.deviceId); statusEl.innerText="✅ Connected - Earpiece"; }
+  try{if(!remoteAudio.setSinkId||!navigator.mediaDevices.enumerateDevices)return;
+  const dev=await navigator.mediaDevices.enumerateDevices();
+  const ear=dev.filter(d=>d.kind==='audiooutput').find(d=>/earpiece|receiver|phone|handset/i.test(d.label)&&!/speaker|loud/i.test(d.label));
+  if(ear){await remoteAudio.setSinkId(ear.deviceId);statusEl.innerText="✅ Connected - Earpiece";}
   }catch(e){}
 }
 function toggleListen(){
-  isListenMuted=!isListenMuted;
-  remoteAudio.muted=isListenMuted;
-  remoteAudio.volume=isListenMuted?0:0.85;
-  const b=document.getElementById('listenBtn');
-  b.innerText=isListenMuted?"🔇":"🔊"; b.classList.toggle('muted',isListenMuted);
+  isListenMuted=!isListenMuted; remoteAudio.muted=isListenMuted; remoteAudio.volume=isListenMuted?0:0.85;
+  const b=document.getElementById('listenBtn'); b.innerText=isListenMuted?"🔇":"🔊"; b.classList.toggle('muted',isListenMuted);
   document.getElementById('listenLabel').innerText=isListenMuted?"Listen On":"Listen Off";
   statusEl.innerText=isListenMuted?"🔇 Incoming audio muted instantly":"🔊 Incoming audio on";
 }
@@ -262,12 +188,9 @@ function stopProximitySensors(){try{if(proximitySensor)proximitySensor.stop();}c
 
 async function start(){
   if(linkExpired)return;
-  showCreateNewIfHost();
-  showRefreshIfGuest();
-
-  if(isResume && session){
-    enteredPin=session.pin;
-  }else{
+  showCreateNewIfHost(); showRefreshIfGuest();
+  if(isResume&&session){enteredPin=session.pin;}
+  else{
     let code="";
     while(!/^\d{4}$/.test(code)){
       code=prompt("Enter 4-digit PIN (same PIN for both users):");
@@ -277,31 +200,28 @@ async function start(){
     }
     enteredPin=code;
   }
-  showPin(enteredPin);
-  showCreateNewIfHost(); showRefreshIfGuest();
+  showPin(enteredPin); showCreateNewIfHost(); showRefreshIfGuest();
+  btn.disabled=true; statusEl.innerText="Connecting...";
 
-  btn.disabled=true;
-  statusEl.innerText="Connecting...";
-
-  const appIdPromise = pinToAppId(enteredPin);
-  const micPromise = navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
   let privateId;
   try{
-    [privateId, localStream] = await Promise.all([appIdPromise, micPromise]);
+    [privateId,localStream]=await Promise.all([
+      pinToAppId(enteredPin),
+      navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false})
+    ]);
   }catch(e){
     statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
     btn.disabled=false; showCreateNewIfHost(); showRefreshIfGuest(); return;
   }
   keepScreenOn();
-  showCreateNewIfHost(); showRefreshIfGuest();
 
-  if(!isGuest && !isResume){
+  if(!isGuest&&!isResume){
     roomId=Math.random().toString(36).substring(2,12)+Math.random().toString(36).substring(2,6);
     expiry=Date.now()+VALID_MS;
     session={roomId,pin:enteredPin,exp:expiry,role:'host',lockedDeviceId:null};
     saveSession(session); isResume=true;
-  }else if(isGuest && !isResume){
-    if(!expiry) expiry=Date.now()+VALID_MS;
+  }else if(isGuest&&!isResume){
+    if(!expiry)expiry=Date.now()+VALID_MS;
     session={roomId,pin:enteredPin,exp:expiry,role:'guest',lockedDeviceId:null};
     saveSession(session); isResume=true;
   }
@@ -311,111 +231,107 @@ async function start(){
     const link=location.origin+location.pathname+'#room='+roomId+'&exp='+expiry;
     document.getElementById('link').innerText=link;
     document.getElementById('linkBox').style.display='block';
-    btn.innerText="Waiting...";
-    showCreateNewIfHost();
-  }else{
-    btn.innerText="Joining...";
-    showRefreshIfGuest();
-  }
+    btn.innerText="Waiting..."; showCreateNewIfHost();
+  }else{btn.innerText="Joining..."; showRefreshIfGuest();}
 
-  const remaining=expiry-Date.now();
   setTimeout(()=>{
     if(Date.now()>=expiry){
       statusEl.innerText="❌ 40 minutes completed. Link + PIN expired.";
       clearSession(); hidePin(); clearInterval(identityTimer);
-      if(room)room.leave();
-      if(localStream)localStream.getTracks().forEach(t=>t.stop());
+      if(room)room.leave(); if(localStream)localStream.getTracks().forEach(t=>t.stop());
       setTimeout(()=>location.replace(location.pathname),2000);
     }
-  },Math.max(1000,remaining));
+  },Math.max(1000,expiry-Date.now()));
 
-  statusEl.innerText="Connecting...";
-  showCreateNewIfHost(); showRefreshIfGuest();
-
-  try{ room=joinRoom({appId:privateId, relayUrls:RELAYS},roomId); }
-  catch(e){ room=joinRoom({appId:privateId},roomId); }
+  statusEl.innerText="Connecting..."; showCreateNewIfHost(); showRefreshIfGuest();
+  try{room=joinRoom({appId:privateId,relayUrls:RELAYS},roomId);}
+  catch(e){room=joinRoom({appId:privateId},roomId);}
 
   const identityAction=room.makeAction('identity');
   const rejectAction=room.makeAction('reject');
   sendIdentity=identityAction[0]; sendReject=rejectAction[0];
 
-  rejectAction[1]((data,peerId)=>{
-    statusEl.innerText="❌ This room is already locked to another device. Tap Refresh to Join Another Call.";
-    hidePin(); clearSession(); clearInterval(identityTimer);
-    if(room)room.leave();
-    if(localStream)localStream.getTracks().forEach(t=>t.stop());
-    btn.disabled=false; btn.innerText="Rejected";
+  rejectAction[1](()=>{
+    // Do not permanently kill receiver. Allow retry / refresh / new link.
+    statusEl.innerText="⚠️ Room was busy. Wait 3 seconds, then tap Refresh to Join Another Call and open link again.";
+    clearInterval(identityTimer);
+    try{if(room)room.leave();}catch(e){}
+    try{if(localStream)localStream.getTracks().forEach(t=>t.stop());}catch(e){}
+    clearSession(); hidePin();
+    btn.disabled=true; btn.innerText="Please Refresh";
     refreshBtn.classList.remove('hidden');
   });
 
   identityAction[1]((data,peerId)=>{
-    if(!data || !data.deviceId) return;
-    if(lockedDeviceId && lockedDeviceId!==data.deviceId){
+    if(!data||!data.deviceId)return;
+    activePeers.add(peerId);
+
+    // FIX: Reject only if a different device tries while call is ACTIVE.
+    // If previous call cancelled/failed/disconnected, accept and re-lock.
+    const callBusy = isCallActive && allowedPeerId && allowedPeerId!==peerId && activePeers.has(allowedPeerId);
+    if(lockedDeviceId && lockedDeviceId!==data.deviceId && callBusy){
       sendReject({reason:'locked'},peerId); return;
     }
-    if(!lockedDeviceId){
+    if(lockedDeviceId!==data.deviceId){
       lockedDeviceId=data.deviceId;
       session.lockedDeviceId=lockedDeviceId;
       saveSession(session);
     }
-    if(allowedPeerId===peerId) return;
+    if(allowedPeerId===peerId && hasConnected) return;
     allowedPeerId=peerId; hasConnected=true;
     statusEl.innerText="Person verified, connecting voice...";
     showCreateNewIfHost(); showRefreshIfGuest();
     document.getElementById('linkBox').style.display='none';
-    room.addStream(localStream,peerId);
+    try{room.addStream(localStream,peerId);}catch(e){}
     limitAudioBandwidth();
   });
 
   room.onPeerJoin(peerId=>{
-    const sendId=()=>{ try{sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host'},peerId);}catch(e){} };
+    activePeers.add(peerId);
+    const sendId=()=>{try{sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host'},peerId);}catch(e){}};
     sendId();
     clearInterval(identityTimer);
-    identityTimer=setInterval(()=>{ if(isCallActive){clearInterval(identityTimer);return;} sendId(); },500);
-    setTimeout(()=>clearInterval(identityTimer),15000);
+    identityTimer=setInterval(()=>{if(isCallActive){clearInterval(identityTimer);return;}sendId();},500);
+    setTimeout(()=>clearInterval(identityTimer),20000);
   });
 
-  room.onPeerStream(async(stream,peerId)=>{
-    if(allowedPeerId && allowedPeerId!==peerId) return;
-    allowedPeerId=peerId; hasConnected=true;
-    clearInterval(identityTimer);
-    hidePin();
-    createNewBtn.classList.add('hidden');
-    refreshBtn.classList.add('hidden');
-    remoteAudio.srcObject=stream;
-    remoteAudio.play().catch(()=>{});
-    preferEarpiece();
+  room.onPeerStream((stream,peerId)=>{
+    if(allowedPeerId&&allowedPeerId!==peerId)return;
+    allowedPeerId=peerId; hasConnected=true; everConnected=true;
+    clearInterval(identityTimer); hidePin();
+    createNewBtn.classList.add('hidden'); refreshBtn.classList.add('hidden');
+    remoteAudio.srcObject=stream; remoteAudio.play().catch(()=>{}); preferEarpiece();
     document.getElementById('startScreen').classList.add('hidden');
     document.getElementById('linkBox').style.display='none';
     document.getElementById('callScreen').classList.remove('hidden');
-    statusEl.innerText="✅ Connected";
-    isCallActive=true;
-    startProximitySensors();
-    limitAudioBandwidth(); setTimeout(limitAudioBandwidth,1000);
+    statusEl.innerText="✅ Connected"; isCallActive=true;
+    startProximitySensors(); limitAudioBandwidth(); setTimeout(limitAudioBandwidth,1000);
     if(!timerInt){timerInt=setInterval(()=>{seconds++;document.getElementById('timer').innerText=String(Math.floor(seconds/60)).padStart(2,'0')+":"+String(seconds%60).padStart(2,'0');},1000);}
   });
 
   room.onPeerLeave(peerId=>{
+    activePeers.delete(peerId);
     if(peerId!==allowedPeerId)return;
     allowedPeerId=null; isCallActive=false; hasConnected=false; stopProximitySensors();
     clearInterval(identityTimer);
-    statusEl.innerText=isGuest
-      ? "⚠️ Call ended / disconnected. Rejoin same call, or refresh to join another call."
-      : "⚠️ Call ended / disconnected. Same link + PIN still valid. Waiting for same device to rejoin...";
+    statusEl.innerText=isGuest?"⚠️ Call ended / disconnected. Rejoin same call, or refresh to join another call.":"⚠️ Call ended / disconnected. Same link + PIN still valid. Waiting for receiver to rejoin...";
     showPin(enteredPin);
     document.getElementById('callScreen').classList.add('hidden');
     document.getElementById('startScreen').classList.remove('hidden');
     btn.disabled=true; btn.innerText="Waiting for rejoin...";
-    if(!isGuest){
-      document.getElementById('linkBox').style.display='block';
-      showCreateNewIfHost();
-    }else{
-      showRefreshIfGuest();
-    }
+    if(!isGuest){document.getElementById('linkBox').style.display='block';showCreateNewIfHost();}
+    else showRefreshIfGuest();
   });
 
   if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready for 40 minutes. Waiting... Other person must enter same PIN.";},2500);
-  if(isGuest)setTimeout(()=>{if(!hasConnected && !statusEl.innerText.includes('locked'))statusEl.innerText="❌ Wrong PIN, host not found, expired, or locked. You can tap Refresh to Join Another Call.";},12000);
+  if(isGuest)setTimeout(()=>{
+    if(!hasConnected){
+      statusEl.innerText="❌ Not connected. Check PIN, or tap Refresh to Join Another Call and open link again.";
+      // FIX: failed/wrong PIN attempt must not trap receiver in bad session
+      if(!everConnected) clearSession();
+      showRefreshIfGuest();
+    }
+  },12000);
 }
 
 function toggleMute(){
