@@ -24,6 +24,7 @@
   .btn-label{font-size:11px;color:#8e8e93;text-align:center;line-height:1.25}
   button{border:none;cursor:pointer;color:#ececee}
   .btn{padding:15px 28px;border-radius:28px;background:#2f5f52;font-size:16px;font-weight:600}
+  .btn-secondary{background:#1c1c1e;border:1px solid #2f5f52;color:#a8c8bc;margin-top:12px}
   .btn:disabled{background:#222224;color:#77777c}
   .round{width:64px;height:64px;border-radius:50%;font-size:25px;background:#1c1c1e;border:1px solid #2a2a2c}
   .end{background:#8f3f49;transform:rotate(135deg);border-color:#8f3f49}
@@ -44,7 +45,7 @@
 <div id="blackScreen">📞 Call ongoing<br>Move away from ear / uncover sensor or tap to wake</div>
 
 <div>
-  <div class="fancy-box"><h1 class="glow-text">Welcome to The Room</h1></div>
+  <div class="fancy-box"><h1 class="glow-text">Welcome to the Room ❤️</h1></div>
   <div class="wave-icon">
     <svg viewBox="0 0 76 52" fill="none"><rect x="2" y="20" width="5" height="12" rx="2.5" fill="#5f8a7c"/><rect x="11" y="14" width="5" height="24" rx="2.5" fill="#6d9a8a"/><rect x="20" y="7" width="5" height="38" rx="2.5" fill="#7fa99a"/><rect x="29" y="16" width="5" height="20" rx="2.5" fill="#5f8a7c"/><rect x="38" y="3" width="5" height="46" rx="2.5" fill="#cfa3b3"/><rect x="47" y="12" width="5" height="28" rx="2.5" fill="#6d9a8a"/><rect x="56" y="18" width="5" height="16" rx="2.5" fill="#5f8a7c"/><rect x="65" y="22" width="5" height="8" rx="2.5" fill="#6e6e73"/></svg>
   </div>
@@ -69,6 +70,8 @@
 <div>
   <div id="startScreen" style="text-align:center">
     <button class="btn" id="mainBtn">Create Room</button>
+    <br>
+    <button class="btn btn-secondary hidden" id="createNewBtn">Create New Room</button>
     <p style="font-size:11px;" id="mainHint">Tap to start / join call</p>
   </div>
   <div id="callScreen" class="controls hidden">
@@ -124,6 +127,7 @@ function hidePin(){
 
 const statusEl=document.getElementById('status');
 const btn=document.getElementById('mainBtn');
+const createNewBtn=document.getElementById('createNewBtn');
 const blackScreen=document.getElementById('blackScreen');
 const remoteAudio=document.getElementById('remoteAudio');
 const hash=new URLSearchParams(location.hash.substring(1));
@@ -133,10 +137,8 @@ let isGuest=!!roomId;
 let linkExpired=false;
 let isResume=false;
 
-// Resume logic: same device returning within 40 min
 if(session){
   if(!roomId || roomId===session.roomId){
-    // Creator reopening site, or either person reopening same link
     isResume=true;
     roomId=session.roomId;
     expiry=session.exp;
@@ -153,10 +155,12 @@ if(expiry && Date.now()>expiry){
 }else if(isResume){
   document.getElementById('title').innerText=isGuest?"Rejoin Voice Call":"Resume Your Room";
   const mins=Math.max(1,Math.ceil((expiry-Date.now())/60000));
-  statusEl.innerText="↩️ Same room found. Valid for "+mins+" more minute(s). Tap to rejoin with same PIN.";
+  statusEl.innerText="↩️ Same room found. Valid for "+mins+" more minute(s).";
   btn.innerText=isGuest?"Rejoin Call":"Resume Room";
-  document.getElementById('mainHint').innerText="Same link + same PIN will be used";
+  document.getElementById('mainHint').innerText=isGuest?"Same link + same PIN will be used":"Resume same room, or create a fresh new room";
   showPin(session.pin);
+  // Creator side: both buttons
+  if(!isGuest) createNewBtn.classList.remove('hidden');
 }else if(isGuest){
   document.getElementById('title').innerText="Incoming Voice Call";
   statusEl.innerText="Tap Join Call and enter the 4-digit PIN";
@@ -170,6 +174,12 @@ let lockedDeviceId = session ? (session.lockedDeviceId||null) : null;
 let sendIdentity, sendReject;
 
 btn.onclick=start;
+createNewBtn.onclick=()=>{
+  // Only this button kills old link+PIN and starts fresh
+  clearSession();
+  hidePin();
+  location.replace(location.pathname);
+};
 document.getElementById('muteBtn').onclick=toggleMute;
 document.getElementById('endBtn').onclick=endCall;
 document.getElementById('listenBtn').onclick=toggleListen;
@@ -233,15 +243,15 @@ function stopProximitySensors(){try{if(proximitySensor)proximitySensor.stop();}c
 
 async function start(){
   if(linkExpired)return;
+  createNewBtn.classList.add('hidden');
 
-  // PIN: reuse on resume, ask on fresh create/join
   if(isResume && session){
     enteredPin=session.pin;
   }else{
     let code="";
     while(!/^\d{4}$/.test(code)){
       code=prompt("Enter 4-digit PIN (same PIN for both users):");
-      if(code===null){statusEl.innerText="❌ PIN cancelled. Tap again.";return;}
+      if(code===null){statusEl.innerText="❌ PIN cancelled. Tap again.";if(isResume && !isGuest)createNewBtn.classList.remove('hidden');return;}
       code=code.trim();
       if(!/^\d{4}$/.test(code))alert("PIN must be exactly 4 digits. Example: 8473");
     }
@@ -256,7 +266,9 @@ async function start(){
     localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
   }catch(e){
     statusEl.innerText="❌ Mic blocked. Chrome Settings > Site settings > Microphone > Allow";
-    btn.disabled=false; return;
+    btn.disabled=false;
+    if(isResume && !isGuest)createNewBtn.classList.remove('hidden');
+    return;
   }
   await keepScreenOn();
 
@@ -281,7 +293,6 @@ async function start(){
     btn.innerText=isResume?"Rejoining...":"Joining...";
   }
 
-  // Auto expire after remaining time
   const remaining=expiry-Date.now();
   setTimeout(()=>{
     if(Date.now()>=expiry){
@@ -310,7 +321,6 @@ async function start(){
 
   identityAction[1]((data,peerId)=>{
     if(!data || !data.deviceId) return;
-    // First correct PIN+link device locks the room
     if(lockedDeviceId && lockedDeviceId!==data.deviceId){
       sendReject({reason:'locked'},peerId);
       return;
@@ -328,7 +338,6 @@ async function start(){
   });
 
   room.onPeerJoin(peerId=>{
-    // Do not send voice yet. First verify device identity.
     sendIdentity({deviceId:myDeviceId,role:isGuest?'guest':'host'},peerId);
   });
 
@@ -351,14 +360,16 @@ async function start(){
 
   room.onPeerLeave(peerId=>{
     if(peerId!==allowedPeerId)return;
-    // Do NOT expire room. Same device can rejoin within 40 min.
     allowedPeerId=null; isCallActive=false; stopProximitySensors();
-    statusEl.innerText="⚠️ Other person left / disconnected. Waiting for same device to rejoin within 40 minutes...";
+    statusEl.innerText="⚠️ Call ended / disconnected. Same link + PIN still valid. Waiting for same device to rejoin...";
     showPin(enteredPin);
     document.getElementById('callScreen').classList.add('hidden');
     document.getElementById('startScreen').classList.remove('hidden');
     btn.disabled=true; btn.innerText="Waiting for rejoin...";
-    if(!isGuest)document.getElementById('linkBox').style.display='block';
+    if(!isGuest){
+      document.getElementById('linkBox').style.display='block';
+      createNewBtn.classList.remove('hidden');
+    }
   });
 
   if(!isGuest)setTimeout(()=>{if(!hasConnected)statusEl.innerText="✅ Room ready for 40 minutes. Waiting... Other person must enter same PIN.";},3000);
@@ -373,11 +384,12 @@ function toggleMute(){
   document.getElementById('muteLabel').innerText=isMuted?"Unmute":"Mute";
 }
 async function endCall(){
-  // Intentional end = clear session, no rejoin
-  isCallActive=false; stopProximitySensors(); hidePin(); clearSession();
+  // Hang up does NOT clear session. Link+PIN stay valid for 40 min.
+  isCallActive=false; stopProximitySensors();
   if(wakeLock)await wakeLock.release();
   if(room)room.leave();
   if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  // Reload to Resume / Rejoin screen with same session
   location.replace(location.pathname);
 }
 </script>
